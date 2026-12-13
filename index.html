@@ -1,422 +1,995 @@
-import asyncio
-import json
-import os
-from datetime import datetime, timedelta
-from aiogram import Bot, Dispatcher, F
-from aiogram.filters import Command
-from aiogram.types import (
-    KeyboardButton,
-    MenuButtonWebApp,
-    Message,
-    ReplyKeyboardMarkup,
-    WebAppInfo,
-)
-
-BOT_TOKEN = "9002940081:AAHsrqXNBhemKFtKD083TAKVdk8Kj83Xy_M"
-WEB_APP_URL = "https://adxphaze695-tech.github.io/coach-site/"
-PROGRESS_FILE = "progress.json"
-REMINDER_HOUR = 19  # час ежедневного напоминания (0..23)
-
-INVENTORY_LABELS = {
-    "none": "⚡ Без инвентаря",
-    "dumbbells": "🏋️ Гантели",
-    "barbell": "🔩 Штанга",
-    "pullup": "🤸 Турник",
-    "bands": "🪢 Эспандер",
-    "mat": "🧘 Коврик + пресс",
-}
-
-WORKOUTS = {
-    "none": {
-        "title": "Без инвентаря (20 мин)",
-        "exercises": [
-            ("Бёрпи", "3 × 10"),
-            ("Приседания", "4 × 20"),
-            ("Отжимания", "4 × 15"),
-            ("Выпады назад", "3 × 12 на ногу"),
-            ("Планка", "3 × 45 сек"),
-        ],
-    },
-    "dumbbells": {
-        "title": "С гантелями (25 мин)",
-        "exercises": [
-            ("Жим гантелей", "4 × 12"),
-            ("Тяга в наклоне", "4 × 12"),
-            ("Выпады с гантелями", "3 × 12 на ногу"),
-            ("Махи в стороны", "3 × 15"),
-            ("Сгибания на бицепс", "3 × 12"),
-        ],
-    },
-    "barbell": {
-        "title": "Со штангой (30 мин)",
-        "exercises": [
-            ("Присед со штангой", "4 × 8"),
-            ("Жим штанги", "4 × 8"),
-            ("Тяга штанги", "4 × 10"),
-            ("Румынская тяга", "3 × 10"),
-            ("Жим стоя", "3 × 10"),
-        ],
-    },
-    "pullup": {
-        "title": "На турнике (25 мин)",
-        "exercises": [
-            ("Подтягивания", "4 × макс"),
-            ("Обратный хват", "3 × 8"),
-            ("Подъём ног в висе", "3 × 12"),
-            ("Австралийские подтягивания", "3 × 12"),
-            ("Активный вис", "3 × 40 сек"),
-        ],
-    },
-    "bands": {
-        "title": "Эспандер / резинки (20 мин)",
-        "exercises": [
-            ("Присед с резинкой", "4 × 15"),
-            ("Тяга резинки к поясу", "4 × 15"),
-            ("Жим резинки стоя", "3 × 15"),
-            ("Разводка на спину", "3 × 15"),
-            ("Тяга на бицепс с резинкой", "3 × 15"),
-        ],
-    },
-    "mat": {
-        "title": "Коврик + пресс (20 мин)",
-        "exercises": [
-            ("Скручивания", "4 × 20"),
-            ("Подъём ног лёжа", "3 × 15"),
-            ("Велосипед", "3 × 30 сек"),
-            ("Ягодичный мостик", "4 × 15"),
-            ("Боковая планка", "3 × 30 сек на сторону"),
-        ],
-    },
-}
-
-TECH_TIPS = {
-    "Приседания": "Стопы на ширине плеч, таз назад и вниз до параллели, колени не заваливай внутрь.",
-    "Отжимания": "Локти под углом ~45° к корпусу, тело в прямой линии от головы до пяток.",
-    "Планка": "Локти под плечами, пресс и ягодицы напряжены, поясницу не проваливай.",
-    "Подтягивания": "Начинай движение со сведения лопаток, тяни грудь к перекладине без рывков ногами.",
-    "Жим гантелей": "Опускай гантели плавно до растяжения груди, не ударяй их друг о друга вверху.",
-    "Румынская тяга": "Колени слегка присогнуты, отводи таз назад с ровной спиной до натяжения бицепса бедра.",
-}
-
-
-def today_str() -> str:
-    return datetime.now().strftime("%Y-%m-%d")
-
-
-def yesterday_str() -> str:
-    return (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-
-
-def load_data() -> dict:
-    if not os.path.exists(PROGRESS_FILE):
-        return {"users": {}}
-    try:
-        with open(PROGRESS_FILE, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            if isinstance(data, dict) and isinstance(data.get("users"), dict):
-                return data
-    except Exception:
-        pass
-    return {"users": {}}
-
-
-def save_data(data: dict) -> None:
-    with open(PROGRESS_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-
-
-def ensure_user(data: dict, user_id: int, full_name: str = "Атлет") -> dict:
-    key = str(user_id)
-    users = data["users"]
-    if key not in users:
-        users[key] = {
-            "name": full_name or "Атлет",
-            "inventory": "none",
-            "points": 0,
-            "workouts": 0,
-            "streak": 0,
-            "last_workout_date": None,
-            "last_reminder_date": None,
-        }
-    else:
-        if full_name:
-            users[key]["name"] = full_name
-    return users[key]
-
-
-def get_rank(points: int) -> str:
-    if points >= 2000:
-        return "Титан 💪"
-    if points >= 1000:
-        return "Профи 🔥"
-    if points >= 400:
-        return "Любитель ⚡"
-    return "Новичок 🥉"
-
-
-def claim_daily_workout(user: dict) -> tuple[bool, str]:
-    t_str = today_str()
-    y_str = yesterday_str()
-
-    if user.get("last_workout_date") == t_str:
-        return False, (
-            "⛔ Тренировка за сегодня уже засчитана!\n"
-            "Повторное начисление за один день заблокировано. Следующая тренировка доступна завтра."
-        )
-
-    if user.get("last_workout_date") == y_str:
-        user["streak"] = int(user.get("streak", 0)) + 1
-    else:
-        user["streak"] = 1
-
-    user["last_workout_date"] = t_str
-    user["points"] = int(user.get("points", 0)) + 100
-    user["workouts"] = int(user.get("workouts", 0)) + 1
-
-    return True, (
-        f"✅ Тренировка засчитана! +100 очков\n"
-        f"🔥 Серия дней: {user['streak']} дн.\n"
-        f"⭐ Всего очков: {user['points']} ({get_rank(user['points'])})"
-    )
-
-
-def main_keyboard() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [
-                KeyboardButton(text="🏋️ Тренировка"),
-                KeyboardButton(text="✅ Закончить тренировку"),
-            ],
-            [
-                KeyboardButton(text="🎒 Инвентарь"),
-                KeyboardButton(text="📖 Техника"),
-            ],
-            [
-                KeyboardButton(text="👤 Профиль"),
-                KeyboardButton(text="🏆 Топ"),
-            ],
-            [
-                KeyboardButton(text="🚀 Открыть приложение", web_app=WebAppInfo(url=WEB_APP_URL)),
-            ],
-        ],
-        resize_keyboard=True,
-    )
-
-
-def inventory_keyboard() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="⚡ Без инвентаря"), KeyboardButton(text="🏋️ Гантели")],
-            [KeyboardButton(text="🔩 Штанга"), KeyboardButton(text="🤸 Турник")],
-            [KeyboardButton(text="🪢 Эспандер"), KeyboardButton(text="🧘 Коврик + пресс")],
-            [KeyboardButton(text="⬅️ Назад в меню")],
-        ],
-        resize_keyboard=True,
-    )
-
-
-def format_workout_text(user: dict) -> str:
-    inv_key = user.get("inventory", "none")
-    plan = WORKOUTS.get(inv_key, WORKOUTS["none"])
-    lines = [
-        f"<b>{plan['title']}</b>",
-        f"Инвентарь: <b>{INVENTORY_LABELS.get(inv_key, '⚡ Без инвентаря')}</b>\n",
-    ]
-    for idx, (name, reps) in enumerate(plan["exercises"], start=1):
-        lines.append(f"{idx}. <b>{name}</b> — {reps}")
-    lines.append("\nНажми «✅ Закончить тренировку», когда выполнишь план (1 раз в день).")
-    return "\n".join(lines)
-
-
-bot = Bot(token=BOT_TOKEN)
-dp = Dispatcher()
-
-
-async def set_menu(bot: Bot, chat_id: int) -> None:
-    try:
-        await bot.set_chat_menu_button(
-            chat_id=chat_id,
-            menu_button=MenuButtonWebApp(text="Открыть", web_app=WebAppInfo(url=WEB_APP_URL)),
-        )
-    except Exception:
-        pass
-
-
-@dp.message(Command("start"))
-async def cmd_start(message: Message) -> None:
-    data = load_data()
-    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
-    save_data(data)
-    await set_menu(bot, message.chat.id)
-
-    done_today = user.get("last_workout_date") == today_str()
-    status_line = "Сегодня тренировка уже засчитана ✅" if done_today else "Сегодня тренировка ещё не выполнена ⏳"
-
-    await message.answer(
-        f"Привет, <b>{user['name']}</b>! Это твой тренер домашних тренировок.\n"
-        f"{status_line}\n"
-        f"🔥 Серия: <b>{user['streak']} дн.</b> | ⭐ Очки: <b>{user['points']}</b>\n\n"
-        f"Нажми кнопку <b>«Открыть»</b> или воспользуйся меню ниже.",
-        reply_markup=main_keyboard(),
-        parse_mode="HTML",
-    )
-
-
-@dp.message(Command("workout"))
-@dp.message(F.text == "🏋️ Тренировка")
-async def cmd_workout(message: Message) -> None:
-    data = load_data()
-    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
-    save_data(data)
-    await message.answer(format_workout_text(user), reply_markup=main_keyboard(), parse_mode="HTML")
-
-
-@dp.message(Command("done"))
-@dp.message(F.text == "✅ Закончить тренировку")
-async def cmd_done(message: Message) -> None:
-    data = load_data()
-    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
-    _, msg = claim_daily_workout(user)
-    save_data(data)
-    await message.answer(msg, reply_markup=main_keyboard())
-
-
-@dp.message(Command("inventory"))
-@dp.message(F.text == "🎒 Инвентарь")
-async def cmd_inventory(message: Message) -> None:
-    await message.answer("Выбери свой инвентарь:", reply_markup=inventory_keyboard())
-
-
-@dp.message(F.text.in_(list(INVENTORY_LABELS.values())))
-async def on_select_inventory(message: Message) -> None:
-    inv_key = next((k for k, v in INVENTORY_LABELS.items() if v == message.text), "none")
-    data = load_data()
-    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
-    user["inventory"] = inv_key
-    save_data(data)
-    await message.answer(
-        f"Инвентарь обновлён: <b>{INVENTORY_LABELS[inv_key]}</b>\n\n{format_workout_text(user)}",
-        reply_markup=main_keyboard(),
-        parse_mode="HTML",
-    )
-
-
-@dp.message(F.text == "⬅️ Назад в меню")
-async def on_back_menu(message: Message) -> None:
-    await message.answer("Главное меню:", reply_markup=main_keyboard())
-
-
-@dp.message(Command("tech"))
-@dp.message(F.text == "📖 Техника")
-async def cmd_tech(message: Message) -> None:
-    lines = ["<b>Базовые подсказки по технике:</b>\n"]
-    for ex_name, tip in TECH_TIPS.items():
-        lines.append(f"• <b>{ex_name}:</b> {tip}")
-    lines.append("\nПолный курс с разбором всех упражнений доступен в мини-приложении.")
-    await message.answer("\n".join(lines), reply_markup=main_keyboard(), parse_mode="HTML")
-
-
-@dp.message(Command("profile"))
-@dp.message(F.text == "👤 Профиль")
-async def cmd_profile(message: Message) -> None:
-    data = load_data()
-    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
-    save_data(data)
-
-    last_dt = user.get("last_workout_date") or "ещё не было"
-    done_today = "Да ✅" if user.get("last_workout_date") == today_str() else "Нет ⏳"
-
-    await message.answer(
-        f"<b>Профиль: {user['name']}</b>\n"
-        f"Ранг: <b>{get_rank(user['points'])}</b>\n"
-        f"Очки: <b>{user['points']}</b>\n"
-        f"Тренировок всего: <b>{user['workouts']}</b>\n"
-        f"Серия дней: <b>{user['streak']} дн.</b>\n"
-        f"Засчитано сегодня: <b>{done_today}</b>\n"
-        f"Последняя тренировка: <b>{last_dt}</b>",
-        reply_markup=main_keyboard(),
-        parse_mode="HTML",
-    )
-
-
-@dp.message(Command("top"))
-@dp.message(F.text == "🏆 Топ")
-async def cmd_top(message: Message) -> None:
-    data = load_data()
-    ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
-    save_data(data)
-
-    users_list = sorted(
-        data["users"].values(),
-        key=lambda u: int(u.get("points", 0)),
-        reverse=True,
-    )[:10]
-
-    medals = ["🥇", "🥈", "🥉"]
-    lines = ["<b>Топ атлетов:</b>\n"]
-    for idx, u in enumerate(users_list):
-        prefix = medals[idx] if idx < 3 else f"#{idx + 1}"
-        lines.append(f"{prefix} <b>{u.get('name', 'Атлет')}</b> — {u.get('points', 0)} очк. (🔥 {u.get('streak', 0)} дн.)")
-
-    await message.answer("\n".join(lines), reply_markup=main_keyboard(), parse_mode="HTML")
-
-
-@dp.message(F.web_app_data)
-async def on_web_app_data(message: Message) -> None:
-    raw = message.web_app_data.data if message.web_app_data else ""
-    try:
-        payload = json.loads(raw)
-    except Exception:
-        payload = {}
-
-    data = load_data()
-    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
-
-    if payload.get("action") == "finish_workout":
-        _, msg = claim_daily_workout(user)
-        save_data(data)
-        await message.answer(msg, reply_markup=main_keyboard())
-
-
-async def reminder_loop(bot: Bot) -> None:
-    while True:
-        try:
-            now = datetime.now()
-            t_str = today_str()
-            if now.hour >= REMINDER_HOUR:
-                data = load_data()
-                changed = False
-                for uid_str, user in data["users"].items():
-                    if user.get("last_workout_date") == t_str:
-                        continue
-                    if user.get("last_reminder_date") == t_str:
-                        continue
-                    try:
-                        await bot.send_message(
-                            chat_id=int(uid_str),
-                            text=(
-                                "⏰ Напоминание о тренировке!\n"
-                                "Ты ещё не засчитал тренировку за сегодня (+100 очков и сохранение серии дней 🔥).\n"
-                                "Открой приложение или нажми «✅ Закончить тренировку»."
-                            ),
-                            reply_markup=main_keyboard(),
-                        )
-                        user["last_reminder_date"] = t_str
-                        changed = True
-                    except Exception:
-                        pass
-                if changed:
-                    save_data(data)
-        except Exception:
-            pass
-        await asyncio.sleep(60)
-
-
-async def main() -> None:
-    await set_menu(bot, chat_id=0) if False else None
-    asyncio.create_task(reminder_loop(bot))
-    await dp.start_polling(bot)
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Coach Bot — Тренировки и Техника</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: rgba(24, 28, 38, 0.88);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --gold: #f5b731;
+      --gold-dark: #d49415;
+      --gold-glow: rgba(245, 183, 49, 0.25);
+      --text: #f4f6fb;
+      --muted: #8e96aa;
+      --success: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #1c2233 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 16px 96px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .avatar {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold), #ff8a00);
+      color: #111;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 18px var(--gold-glow);
+    }
+
+    .user-meta h1 {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .user-meta span {
+      font-size: 12px;
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    .streak-badge {
+      background: rgba(245, 183, 49, 0.14);
+      border: 1px solid rgba(245, 183, 49, 0.35);
+      color: var(--gold);
+      padding: 8px 12px;
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .section-title {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .inv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin-bottom: 18px;
+    }
+
+    .inv-btn {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+      padding: 11px 12px;
+      border-radius: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .inv-btn.active {
+      background: linear-gradient(135deg, rgba(245, 183, 49, 0.2), rgba(245, 183, 49, 0.06));
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: 0 4px 16px var(--gold-glow);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 16px;
+      backdrop-filter: blur(12px);
+    }
+
+    .workout-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .workout-head h2 {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .workout-time {
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 4px 10px;
+      border-radius: 99px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--gold), #ff9f1c);
+      transition: width 0.3s ease;
+    }
+
+    .exercise-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 11px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 13px;
+      margin-bottom: 8px;
+      transition: 0.2s;
+    }
+
+    .exercise-item.done {
+      border-color: rgba(34, 197, 94, 0.4);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .exercise-item.done .ex-name {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .ex-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .check-circle {
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: transparent;
+      transition: 0.2s;
+    }
+
+    .exercise-item.done .check-circle {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    .ex-name {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .ex-reps {
+      font-size: 12px;
+      color: var(--gold);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .tech-btn {
+      background: rgba(245, 183, 49, 0.14);
+      border: 1px solid rgba(245, 183, 49, 0.35);
+      color: var(--gold);
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 15px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+      color: #111;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px var(--gold-glow);
+      transition: transform 0.15s ease;
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .primary-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .lesson-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .lesson-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    .lesson-text {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.5;
+      margin-bottom: 8px;
+    }
+
+    .lesson-mistake {
+      font-size: 12px;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      border-left: 3px solid #ef4444;
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .lb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      margin-bottom: 8px;
+    }
+
+    .lb-row.me {
+      border-color: var(--gold);
+      background: rgba(245, 183, 49, 0.1);
+    }
+
+    .lb-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lb-rank {
+      width: 26px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    .lb-pts {
+      font-weight: 700;
+      color: var(--gold);
+      font-size: 14px;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 14px;
+      left: 16px;
+      right: 16px;
+      background: rgba(18, 22, 31, 0.94);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(16px);
+      border-radius: 20px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      z-index: 50;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 9px 4px;
+      border-radius: 14px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: 0.2s;
+    }
+
+    .nav-btn.active {
+      background: rgba(245, 183, 49, 0.16);
+      color: var(--gold);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 120;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #141923;
+      border: 1px solid rgba(245, 183, 49, 0.35);
+      border-radius: 20px;
+      padding: 18px;
+    }
+
+    .modal-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-bottom: 10px;
+    }
+
+    .modal-body {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+
+    .close-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: var(--gold);
+      color: #111;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: var(--success);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.35);
+      transition: transform 0.3s ease;
+      z-index: 150;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast">+100 очков засчитано!</div>
+
+  <div class="header">
+    <div class="user-pill">
+      <div class="avatar" id="avatarLetter">А</div>
+      <div class="user-meta">
+        <h1 id="userName">Атлет</h1>
+        <span id="userRank">Новичок 🥉</span>
+      </div>
+    </div>
+    <div class="streak-badge">🔥 <span id="streakCount">0</span> дн.</div>
+  </div>
+
+  <div id="tab-workout" class="tab-content active">
+    <div class="section-title">Выбери инвентарь</div>
+    <div class="inv-grid" id="invGrid">
+      <button class="inv-btn active" data-inv="none">⚡ Без инвентаря</button>
+      <button class="inv-btn" data-inv="dumbbells">🏋️ Гантели</button>
+      <button class="inv-btn" data-inv="barbell">🔩 Штанга</button>
+      <button class="inv-btn" data-inv="pullup">🤸 Турник</button>
+      <button class="inv-btn" data-inv="bands">🪢 Эспандер</button>
+      <button class="inv-btn" data-inv="mat">🧘 Коврик + пресс</button>
+    </div>
+
+    <div class="card">
+      <div class="workout-head">
+        <h2 id="planTitle">Без инвентаря</h2>
+        <span class="workout-time" id="planTime">20 мин</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div id="exerciseList"></div>
+    </div>
+
+    <button class="primary-btn" id="finishBtn">Засчитать тренировку (+100 очков)</button>
+  </div>
+
+  <div id="tab-course" class="tab-content">
+    <div class="section-title">Мини-курс: база техники</div>
+    <div id="courseList"></div>
+  </div>
+
+  <div id="tab-profile" class="tab-content">
+    <div class="section-title">Твоя статистика</div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-val" id="statPoints">0</div>
+        <div class="stat-lbl">Очков</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statWorkouts">0</div>
+        <div class="stat-lbl">Тренировок</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="statStreak">0</div>
+        <div class="stat-lbl">Серия дней</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size: 16px; margin-bottom: 8px;">Правило серии дней</h2>
+      <p style="font-size: 13px; color: var(--muted); line-height: 1.5;">
+        Тренировка засчитывается один раз в день. Выполняй её каждый день, чтобы растить серию — при пропуске дня серия сбрасывается.
+      </p>
+    </div>
+  </div>
+
+  <div id="tab-leaderboard" class="tab-content">
+    <div class="section-title">Топ атлетов</div>
+    <div id="lbList"></div>
+  </div>
+
+  <div id="techModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title" id="modalTitle">Техника</div>
+      <div class="modal-body" id="modalBody"></div>
+      <button class="close-btn" id="closeModalBtn">Понятно</button>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="workout">
+      <span>💪</span>
+      <span>Тренировка</span>
+    </button>
+    <button class="nav-btn" data-tab="course">
+      <span>📖</span>
+      <span>Курс</span>
+    </button>
+    <button class="nav-btn" data-tab="profile">
+      <span>👤</span>
+      <span>Профиль</span>
+    </button>
+    <button class="nav-btn" data-tab="leaderboard">
+      <span>🏆</span>
+      <span>Топ</span>
+    </button>
+  </nav>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const TECH_GUIDE = {
+      "Бёрпи": {
+        steps: "1. Из положения стоя уйди в присед и поставь ладони на пол.\n2. Отпрыгни ногами в планку.\n3. Сделай отжимание, подтяни стопы к рукам и выпрыгни вверх.",
+        mistake: "Не прогибай поясницу в нижней точке планки и не округляй спину при прыжке."
+      },
+      "Приседания": {
+        steps: "1. Стопы на ширине плеч, носки слегка врозь.\n2. Отведи таз назад и вниз до параллели бедра с полом.\n3. Выжми себя вверх через пятки, напрягая ягодицы.",
+        mistake: "Не заваливай колени внутрь и не отрывай пятки от пола."
+      },
+      "Отжимания": {
+        steps: "1. Кисти под плечами, тело в ровной линии от головы до пяток.\n2. Опустись вниз с углом в локтях около 45° к корпусу.\n3. Мощно выжми себя вверх на выдохе.",
+        mistake: "Не разводи локти строго в стороны под 90° и не опускай таз на пол."
+      },
+      "Планка": {
+        steps: "1. Опора на предплечья и носки, локти строго под плечами.\n2. Подтяни пресс и ягодицы, удерживай нейтральное положение шеи.",
+        mistake: "Не задирай таз высоко вверх и не проваливай поясницу."
+      },
+      "Выпады назад": {
+        steps: "1. Сделай широкий шаг назад одной ногой.\n2. Опусти заднее колено к полу, сохраняя корпус ровным.\n3. Вернись в исходное положение через переднюю ногу.",
+        mistake: "Не бей коленом об пол и не наклоняй корпус слишком сильно вперёд."
+      },
+      "Жим гантелей": {
+        steps: "1. Ляг на спину или скамью, гантели на уровне груди.\n2. Выжми гантели вверх и слегка внутрь, не ударяя их друг о друга.\n3. Плавно опусти до растяжения грудных мышц.",
+        mistake: "Не отбивай лопатки от опоры и не бросай вес вниз."
+      },
+      "Тяга в наклоне": {
+        steps: "1. Наклони корпус вперёд примерно на 45°, спина прямая.\n2. Тяни гантели к поясу, сводя лопатки в верхней точке.\n3. Медленно опусти руки вниз.",
+        mistake: "Не округляй спину и не делай рывков всем телом."
+      },
+      "Выпады с гантелями": {
+        steps: "1. Возьми гантели по бокам, спина прямая.\n2. Шагни вперёд или назад, опустившись до угла 90° в обоих коленях.\n3. Вернись в старт и смени ногу.",
+        mistake: "Не позволяй переднему колену уходить далеко за носок с потерей равновесия."
+      },
+      "Махи в стороны": {
+        steps: "1. Лёгкий наклон корпуса вперёд, локти чуть согнуты.\n2. Поднимай гантели через стороны до уровня плеч.\n3. Опускай подконтрольно без рывков.",
+        mistake: "Не поднимай плечи к ушам трапециями."
+      },
+      "Сгибания на бицепс": {
+        steps: "1. Локти прижаты к рёбрам, хват ладонями вперёд или нейтральный.\n2. Подними гантели вверх за счёт бицепса.\n3. Плавно опусти, полностью не расслабляя мышцу.",
+        mistake: "Не раскачивай корпус вперёд-назад, чтобы закинуть вес."
+      },
+      "Присед со штангой": {
+        steps: "1. Гриф лежит на трапециях, лопатки сведены.\n2. Сними штангу, сделай вдох в живот, уйди в присед.\n3. На выдохе встань вверх, сохраняя жёсткий корпус.",
+        mistake: "Не скругляй поясницу в нижней точке и не вставай сначала тазом."
+      },
+      "Жим штанги": {
+        steps: "1. Возьми гриф чуть шире плеч, опусти к нижней части груди.\n2. Выжми штангу вверх по лёгкой дуге к линии глаз.\n3. Плавно верни на грудь.",
+        mistake: "Не отрывай таз и не делай слишком сильный мост в пояснице."
+      },
+      "Тяга штанги": {
+        steps: "1. Наклон корпуса около 45°, спина ровная, пресс напряжён.\n2. Тяни гриф к низу живота или пупку.\n3. Опусти гриф, контролируя движение.",
+        mistake: "Не тяни за счёт округления спины."
+      },
+      "Румынская тяга": {
+        steps: "1. Колени слегка присогнуты и зафиксированы.\n2. Отводи таз назад, ведя гриф вдоль бёдер до натяжения задней поверхности бедра.\n3. Вернись в стойку за счёт ягодиц и бицепса бедра.",
+        mistake: "Не превращай движение в обычный присед и не горби спину."
+      },
+      "Жим стоя": {
+        steps: "1. Штанга на передних дельтах, пресс и ягодицы напряжены.\n2. Выжми штангу строго вверх над головой, чуть подав голову назад.\n3. Верни на грудь.",
+        mistake: "Не проваливай поясницу назад при выжимании."
+      },
+      "Подтягивания": {
+        steps: "1. Хват чуть шире плеч, начни движение со сведения лопаток.\n2. Подтяни грудь к перекладине.\n3. Плавно опустись до полного выпрямления рук.",
+        mistake: "Не дёргай ногами и не делай полуповторения."
+      },
+      "Обратный хват": {
+        steps: "1. Хват на ширине плеч, ладони развёрнуты к себе.\n2. Подтянись вверх, активно включая широчайшие и бицепс.\n3. Медленно опустись вниз.",
+        mistake: "Не бросай тело вниз рывком."
+      },
+      "Подъём ног в висе": {
+        steps: "1. Повисни на турнике, убери раскачку корпуса.\n2. Подними колени или прямые ноги вверх за счёт пресса.\n3. Плавно опусти вниз.",
+        mistake: "Не раскачивайся как маятник."
+      },
+      "Австралийские подтягивания": {
+        steps: "1. Возьмись за низкую перекладину или турник, ноги вытянуты вперёд.\n2. Тяни грудь к перекладине, сохраняя прямую линию тела.\n3. Плавно вернись в вис.",
+        mistake: "Не опускай таз на пол."
+      },
+      "Активный вис": {
+        steps: "1. Повисни на перекладине, слегка напряги мышцы спины и плеч.\n2. Дыши ровно и удерживай хват заданное время.",
+        mistake: "Не задерживай дыхание."
+      },
+      "Тяга резинки к поясу": {
+        steps: "1. Закрепи эспандер на уровне пояса или встань на него ногами.\n2. Тяни ленту назад, сводя лопатки.\n3. Медленно верни руки вперёд.",
+        mistake: "Не позволяй резинке резко дёргать плечи вперёд."
+      },
+      "Жим резинки стоя": {
+        steps: "1. Зафиксируй эспандер под стопами, руки на уровне плеч.\n2. Выжми руки вверх, напрягая пресс.\n3. Плавно опусти вниз.",
+        mistake: "Не прогибай поясницу."
+      },
+      "Присед с резинкой": {
+        steps: "1. Надень ленту на бёдра выше колен или встань на неё.\n2. Сделай присед, слегка давя коленями наружу против сопротивления.\n3. Встань вверх.",
+        mistake: "Не давай коленям сходиться внутрь."
+      },
+      "Разводка на спину": {
+        steps: "1. Возьми эспандер обеими руками на уровне груди.\n2. Разводи руки в стороны до натяжения между лопатками.\n3. Плавно сведи обратно.",
+        mistake: "Не сгибай руки слишком сильно за счёт рывка."
+      },
+      "Тяга на бицепс с резинкой": {
+        steps: "1. Встань серединой ленты на стопы, возьмись за концы.\n2. Согни руки в локтях, поднимая кисти к плечам.\n3. Медленно опусти.",
+        mistake: "Не отводи локти далеко назад."
+      },
+      "Скручивания": {
+        steps: "1. Ляг на спину, колени согнуты, стопы на полу.\n2. Подними лопатки от пола за счёт мышц живота.\n3. Плавно опустись.",
+        mistake: "Не тяни себя за шею руками."
+      },
+      "Подъём ног лёжа": {
+        steps: "1. Ляг на спину, руки под ягодицами или вдоль корпуса.\n2. Подними ровные или слегка согнутые ноги до угла 90°.\n3. Медленно опусти, не касаясь пола пятками.",
+        mistake: "Не отрывай поясницу от коврика при опускании ног."
+      },
+      "Велосипед": {
+        steps: "1. Лёжа на спине, руки за головой, лопатки приподняты.\n2. Тяни противоположный локоть к колену, выпрямляя вторую ногу.\n3. Двигайся плавно и подконтрольно.",
+        mistake: "Не делай слишком быстро за счёт шеи."
+      },
+      "Ягодичный мостик": {
+        steps: "1. Ляг на спину, стопы на ширине таза рядом с ягодицами.\n2. Вытолкни таз вверх до прямой линии бедра и корпуса.\n3. На секунду сожми ягодицы и опусти таз.",
+        mistake: "Не переразгибай поясницу в верхней точке."
+      },
+      "Боковая планка": {
+        steps: "1. Опора на одно предплечье и боковую поверхность стопы.\n2. Подними таз так, чтобы тело было ровной линией.\n3. Удерживай положение, затем смени сторону.",
+        mistake: "Не заваливай таз назад или вниз."
+      }
+    };
+
+    const PLANS = {
+      none: {
+        title: "Без инвентаря",
+        time: "20 мин",
+        items: [
+          { name: "Бёрпи", reps: "3 × 10" },
+          { name: "Приседания", reps: "4 × 20" },
+          { name: "Отжимания", reps: "4 × 15" },
+          { name: "Выпады назад", reps: "3 × 12 на ногу" },
+          { name: "Планка", reps: "3 × 45 сек" }
+        ]
+      },
+      dumbbells: {
+        title: "С гантелями",
+        time: "25 мин",
+        items: [
+          { name: "Жим гантелей", reps: "4 × 12" },
+          { name: "Тяга в наклоне", reps: "4 × 12" },
+          { name: "Выпады с гантелями", reps: "3 × 12 на ногу" },
+          { name: "Махи в стороны", reps: "3 × 15" },
+          { name: "Сгибания на бицепс", reps: "3 × 12" }
+        ]
+      },
+      barbell: {
+        title: "Со штангой",
+        time: "30 мин",
+        items: [
+          { name: "Присед со штангой", reps: "4 × 8" },
+          { name: "Жим штанги", reps: "4 × 8" },
+          { name: "Тяга штанги", reps: "4 × 10" },
+          { name: "Румынская тяга", reps: "3 × 10" },
+          { name: "Жим стоя", reps: "3 × 10" }
+        ]
+      },
+      pullup: {
+        title: "На турнике",
+        time: "25 мин",
+        items: [
+          { name: "Подтягивания", reps: "4 × макс" },
+          { name: "Обратный хват", reps: "3 × 8" },
+          { name: "Подъём ног в висе", reps: "3 × 12" },
+          { name: "Австралийские подтягивания", reps: "3 × 12" },
+          { name: "Активный вис", reps: "3 × 40 сек" }
+        ]
+      },
+      bands: {
+        title: "Эспандер / резинки",
+        time: "20 мин",
+        items: [
+          { name: "Присед с резинкой", reps: "4 × 15" },
+          { name: "Тяга резинки к поясу", reps: "4 × 15" },
+          { name: "Жим резинки стоя", reps: "3 × 15" },
+          { name: "Разводка на спину", reps: "3 × 15" },
+          { name: "Тяга на бицепс с резинкой", reps: "3 × 15" }
+        ]
+      },
+      mat: {
+        title: "Коврик + пресс",
+        time: "20 мин",
+        items: [
+          { name: "Скручивания", reps: "4 × 20" },
+          { name: "Подъём ног лёжа", reps: "3 × 15" },
+          { name: "Велосипед", reps: "3 × 30 сек" },
+          { name: "Ягодичный мостик", reps: "4 × 15" },
+          { name: "Боковая планка", reps: "3 × 30 сек на сторону" }
+        ]
+      }
+    };
+
+    function localDateKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    const tgUser = tg?.initDataUnsafe?.user;
+    const displayName = tgUser?.first_name || "Атлет";
+    document.getElementById("userName").textContent = displayName;
+    document.getElementById("avatarLetter").textContent = displayName[0].toUpperCase();
+
+    let state = JSON.parse(localStorage.getItem("coach_state") || "null") || {
+      inv: "none",
+      points: 0,
+      workouts: 0,
+      streak: 0,
+      lastDate: null
+    };
+
+    let completedSet = new Set();
+
+    function showToast(text, isError = false) {
+      const toast = document.getElementById("toast");
+      toast.textContent = text;
+      toast.style.background = isError ? "#ef4444" : "#22c55e";
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2500);
+    }
+
+    function updateFinishButton() {
+      const btn = document.getElementById("finishBtn");
+      const doneToday = state.lastDate === localDateKey(0);
+      if (doneToday) {
+        btn.disabled = true;
+        btn.textContent = "Сегодня уже засчитано (ждём завтра)";
+      } else {
+        btn.disabled = false;
+        btn.textContent = "Засчитать тренировку (+100 очков)";
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem("coach_state", JSON.stringify(state));
+      updateStatsUI();
+      updateFinishButton();
+    }
+
+    function getRank(pts) {
+      if (pts >= 2000) return "Титан 💪";
+      if (pts >= 1000) return "Профи 🔥";
+      if (pts >= 400) return "Любитель ⚡";
+      return "Новичок 🥉";
+    }
+
+    function updateStatsUI() {
+      document.getElementById("statPoints").textContent = state.points;
+      document.getElementById("statWorkouts").textContent = state.workouts;
+      document.getElementById("statStreak").textContent = state.streak;
+      document.getElementById("streakCount").textContent = state.streak;
+      document.getElementById("userRank").textContent = getRank(state.points);
+      renderLeaderboard();
+    }
+
+    function openTechModal(exName) {
+      const info = TECH_GUIDE[exName] || {
+        steps: "Держи корпус под контролем, дыши ровно и выполняй движение без резких рывков.",
+        mistake: "Не спеши и следи за положением спины."
+      };
+      document.getElementById("modalTitle").textContent = "📖 " + exName;
+      document.getElementById("modalBody").innerHTML = `
+        <div style="white-space: pre-line; margin-bottom: 10px;">${info.steps}</div>
+        <div class="lesson-mistake"><b>Частая ошибка:</b> ${info.mistake}</div>
+      `;
+      document.getElementById("techModal").classList.add("open");
+    }
+
+    document.getElementById("closeModalBtn").onclick = () => {
+      document.getElementById("techModal").classList.remove("open");
+    };
+
+    document.getElementById("techModal").onclick = (e) => {
+      if (e.target.id === "techModal") {
+        e.currentTarget.classList.remove("open");
+      }
+    };
+
+    function renderWorkout() {
+      const plan = PLANS[state.inv] || PLANS.none;
+      document.getElementById("planTitle").textContent = plan.title;
+      document.getElementById("planTime").textContent = plan.time;
+
+      const list = document.getElementById("exerciseList");
+      list.innerHTML = "";
+      plan.items.forEach((ex, idx) => {
+        const div = document.createElement("div");
+        div.className = "exercise-item" + (completedSet.has(idx) ? " done" : "");
+        div.innerHTML = `
+          <div class="ex-main">
+            <div class="check-circle">✓</div>
+            <div>
+              <div class="ex-name">${ex.name}</div>
+              <div class="ex-reps">${ex.reps}</div>
+            </div>
+          </div>
+          <button class="tech-btn" type="button">📖 Техника</button>
+        `;
+        div.querySelector(".ex-main").onclick = () => {
+          if (completedSet.has(idx)) completedSet.delete(idx);
+          else completedSet.add(idx);
+          renderWorkout();
+        };
+        div.querySelector(".tech-btn").onclick = (e) => {
+          e.stopPropagation();
+          openTechModal(ex.name);
+        };
+        list.appendChild(div);
+      });
+
+      const pct = Math.round((completedSet.size / plan.items.length) * 100);
+      document.getElementById("progressFill").style.width = pct + "%";
+    }
+
+    function renderCourse() {
+      const courseContainer = document.getElementById("courseList");
+      const entries = Object.entries(TECH_GUIDE);
+      courseContainer.innerHTML = entries.map(([name, info]) => `
+        <div class="lesson-card">
+          <div class="lesson-title">${name}</div>
+          <div class="lesson-text" style="white-space: pre-line;">${info.steps}</div>
+          <div class="lesson-mistake"><b>Ошибка:</b> ${info.mistake}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderLeaderboard() {
+      const demo = [
+        { name: "Артём", points: 1400 },
+        { name: "Максим", points: 900 },
+        { name: "Дима", points: 500 },
+        { name: displayName + " (Вы)", points: state.points, me: true }
+      ].sort((a, b) => b.points - a.points);
+
+      const medals = ["🥇", "🥈", "🥉"];
+      const lb = document.getElementById("lbList");
+      lb.innerHTML = demo.map((u, i) => `
+        <div class="lb-row ${u.me ? "me" : ""}">
+          <div class="lb-left">
+            <div class="lb-rank">${medals[i] || "#" + (i + 1)}</div>
+            <div>${u.name}</div>
+          </div>
+          <div class="lb-pts">${u.points} очк.</div>
+        </div>
+      `).join("");
+    }
+
+    document.querySelectorAll(".inv-btn").forEach(btn => {
+      if (btn.dataset.inv === state.inv) btn.classList.add("active");
+      else btn.classList.remove("active");
+
+      btn.onclick = () => {
+        document.querySelectorAll(".inv-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.inv = btn.dataset.inv;
+        completedSet.clear();
+        saveState();
+        renderWorkout();
+      };
+    });
+
+    document.getElementById("finishBtn").onclick = () => {
+      const todayKey = localDateKey(0);
+      const yesterdayKey = localDateKey(-1);
+
+      if (state.lastDate === todayKey) {
+        showToast("За сегодня уже засчитано!", true);
+        updateFinishButton();
+        return;
+      }
+
+      if (state.lastDate === yesterdayKey) {
+        state.streak = (state.streak || 0) + 1;
+      } else {
+        state.streak = 1;
+      }
+
+      state.lastDate = todayKey;
+      state.points = (state.points || 0) + 100;
+      state.workouts = (state.workouts || 0) + 1;
+      completedSet.clear();
+      saveState();
+      renderWorkout();
+      showToast("+100 очков засчитано!");
+    };
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      };
+    });
+
+    updateStatsUI();
+    updateFinishButton();
+    renderWorkout();
+    renderCourse();
+  </script>
+</body>
+</html>
