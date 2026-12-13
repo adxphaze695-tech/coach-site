@@ -3,19 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Coach Bot — Тренировки и Техника</title>
+  <title>Coach Bot — Сила, Фокус и Техника</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg: #0b0d12;
-      --card: rgba(24, 28, 38, 0.88);
-      --card-border: rgba(255, 255, 255, 0.08);
+      --bg: #090b10;
+      --card: rgba(20, 24, 34, 0.9);
+      --card-2: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.08);
       --gold: #f5b731;
-      --gold-dark: #d49415;
-      --gold-glow: rgba(245, 183, 49, 0.25);
-      --text: #f4f6fb;
-      --muted: #8e96aa;
-      --success: #22c55e;
+      --gold-2: #ff9900;
+      --gold-glow: rgba(245, 183, 49, 0.26);
+      --text: #f5f7fc;
+      --muted: #8f98ae;
+      --ok: #22c55e;
+      --danger: #ef4444;
     }
 
     * {
@@ -27,17 +29,93 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: radial-gradient(circle at top right, #1c2233 0%, var(--bg) 55%);
+      background: radial-gradient(circle at 85% 0%, #221d12 0%, #0e1320 38%, var(--bg) 75%);
       color: var(--text);
       min-height: 100vh;
-      padding: 16px 16px 96px;
+      padding: 16px 16px 98px;
+    }
+
+    /* Приветственный экран поддержки */
+    .splash {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: radial-gradient(circle at top, #281e0b 0%, #0b0e16 55%, #07090d 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .splash.hide {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.03);
+    }
+
+    .splash-box {
+      width: 100%;
+      max-width: 430px;
+      background: rgba(18, 22, 32, 0.92);
+      border: 1px solid rgba(245, 183, 49, 0.35);
+      border-radius: 24px;
+      padding: 24px 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 35px rgba(245, 183, 49, 0.12);
+      text-align: center;
+    }
+
+    .splash-tag {
+      display: inline-block;
+      background: rgba(245, 183, 49, 0.14);
+      border: 1px solid rgba(245, 183, 49, 0.35);
+      color: var(--gold);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 12px;
+      border-radius: 99px;
+      margin-bottom: 14px;
+    }
+
+    .splash-title {
+      font-size: 24px;
+      line-height: 1.22;
+      font-weight: 900;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .splash-title span {
+      color: var(--gold);
+    }
+
+    .splash-quote {
+      font-size: 14px;
+      line-height: 1.58;
+      color: #d6dce9;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .splash-quote strong {
+      color: var(--gold);
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
     }
 
     .header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
+      gap: 10px;
     }
 
     .user-pill {
@@ -47,91 +125,131 @@
     }
 
     .avatar {
-      width: 42px;
-      height: 42px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
-      background: linear-gradient(135deg, var(--gold), #ff8a00);
+      background: linear-gradient(135deg, var(--gold), var(--gold-2));
       color: #111;
-      font-weight: 800;
+      font-weight: 900;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 18px;
       box-shadow: 0 0 18px var(--gold-glow);
+      flex-shrink: 0;
     }
 
     .user-meta h1 {
       font-size: 16px;
-      font-weight: 700;
+      font-weight: 800;
     }
 
     .user-meta span {
       font-size: 12px;
       color: var(--gold);
-      font-weight: 600;
+      font-weight: 700;
     }
 
-    .streak-badge {
-      background: rgba(245, 183, 49, 0.14);
-      border: 1px solid rgba(245, 183, 49, 0.35);
-      color: var(--gold);
-      padding: 8px 12px;
-      border-radius: 14px;
-      font-weight: 700;
-      font-size: 13px;
+    .badges-right {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 7px;
     }
 
-    .tab-content {
-      display: none;
-      animation: fadeIn 0.25s ease;
+    .pill-badge {
+      background: rgba(245, 183, 49, 0.13);
+      border: 1px solid rgba(245, 183, 49, 0.32);
+      color: var(--gold);
+      padding: 7px 10px;
+      border-radius: 13px;
+      font-weight: 800;
+      font-size: 12px;
+      white-space: nowrap;
     }
 
-    .tab-content.active {
+    .rhythm-card {
+      background: linear-gradient(135deg, rgba(245, 183, 49, 0.14), rgba(20, 24, 34, 0.92));
+      border: 1px solid rgba(245, 183, 49, 0.32);
+      border-radius: 18px;
+      padding: 13px 15px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .rhythm-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .rhythm-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .rhythm-counter {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(245, 183, 49, 0.35);
+      border-radius: 14px;
+      padding: 8px 12px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .rhythm-counter strong {
       display: block;
+      font-size: 16px;
+      color: var(--gold);
     }
 
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+    .rhythm-counter span {
+      font-size: 10px;
+      color: var(--muted);
     }
 
     .section-title {
-      font-size: 13px;
+      font-size: 12px;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.07em;
       color: var(--muted);
-      margin-bottom: 10px;
-      font-weight: 700;
+      margin-bottom: 9px;
+      font-weight: 800;
     }
 
-    .inv-grid {
+    .chips-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 9px;
-      margin-bottom: 18px;
+      gap: 8px;
+      margin-bottom: 16px;
     }
 
-    .inv-btn {
+    .chips-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .chip-btn {
       background: var(--card);
-      border: 1px solid var(--card-border);
+      border: 1px solid var(--border);
       color: var(--text);
-      padding: 11px 12px;
-      border-radius: 14px;
-      font-size: 13px;
-      font-weight: 600;
+      padding: 10px 11px;
+      border-radius: 13px;
+      font-size: 12.5px;
+      font-weight: 700;
       cursor: pointer;
       text-align: left;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      transition: all 0.2s ease;
+      transition: 0.18s ease;
     }
 
-    .inv-btn.active {
-      background: linear-gradient(135deg, rgba(245, 183, 49, 0.2), rgba(245, 183, 49, 0.06));
+    .chip-btn.active {
+      background: linear-gradient(135deg, rgba(245, 183, 49, 0.22), rgba(245, 183, 49, 0.06));
       border-color: var(--gold);
       color: var(--gold);
       box-shadow: 0 4px 16px var(--gold-glow);
@@ -139,31 +257,34 @@
 
     .card {
       background: var(--card);
-      border: 1px solid var(--card-border);
+      border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 16px;
-      margin-bottom: 16px;
-      backdrop-filter: blur(12px);
+      padding: 15px;
+      margin-bottom: 15px;
     }
 
-    .workout-head {
+    .workout-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 10px;
     }
 
-    .workout-head h2 {
-      font-size: 17px;
-      font-weight: 700;
+    .workout-top h2 {
+      font-size: 16px;
+      font-weight: 800;
     }
 
-    .workout-time {
-      font-size: 12px;
-      color: var(--muted);
-      background: rgba(255, 255, 255, 0.06);
-      padding: 4px 10px;
+    .meta-tag {
+      font-size: 11px;
+      color: var(--gold);
+      background: rgba(245, 183, 49, 0.12);
+      border: 1px solid rgba(245, 183, 49, 0.25);
+      padding: 4px 9px;
       border-radius: 99px;
+      font-weight: 700;
+      white-space: nowrap;
     }
 
     .progress-bar {
@@ -178,34 +299,33 @@
     .progress-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, var(--gold), #ff9f1c);
-      transition: width 0.3s ease;
+      background: linear-gradient(90deg, var(--gold), var(--gold-2));
+      transition: width 0.25s ease;
     }
 
-    .exercise-item {
+    .ex-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 12px;
+      margin-bottom: 10px;
+      transition: 0.2s ease;
+    }
+
+    .ex-card.done {
+      border-color: rgba(34, 197, 94, 0.42);
+      background: rgba(34, 197, 94, 0.08);
+    }
+
+    .ex-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 11px 12px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      border-radius: 13px;
-      margin-bottom: 8px;
-      transition: 0.2s;
+      margin-bottom: 10px;
     }
 
-    .exercise-item.done {
-      border-color: rgba(34, 197, 94, 0.4);
-      background: rgba(34, 197, 94, 0.08);
-    }
-
-    .exercise-item.done .ex-name {
-      text-decoration: line-through;
-      color: var(--muted);
-    }
-
-    .ex-main {
+    .ex-check-area {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -213,7 +333,7 @@
       cursor: pointer;
     }
 
-    .check-circle {
+    .circle {
       width: 22px;
       height: 22px;
       min-width: 22px;
@@ -224,37 +344,90 @@
       justify-content: center;
       font-size: 12px;
       color: transparent;
-      transition: 0.2s;
     }
 
-    .exercise-item.done .check-circle {
-      background: var(--success);
-      border-color: var(--success);
+    .ex-card.done .circle {
+      background: var(--ok);
+      border-color: var(--ok);
       color: #fff;
     }
 
-    .ex-name {
+    .ex-title {
       font-size: 14px;
-      font-weight: 600;
+      font-weight: 700;
     }
 
-    .ex-reps {
+    .ex-card.done .ex-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .ex-sets {
       font-size: 12px;
       color: var(--gold);
       font-weight: 700;
       margin-top: 2px;
     }
 
-    .tech-btn {
+    .small-btn {
       background: rgba(245, 183, 49, 0.14);
-      border: 1px solid rgba(245, 183, 49, 0.35);
+      border: 1px solid rgba(245, 183, 49, 0.32);
       color: var(--gold);
       padding: 6px 10px;
       border-radius: 10px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+    }
+
+    /* Таймер внутри каждого упражнения */
+    .timer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 8px 10px;
+      flex-wrap: wrap;
+    }
+
+    .timer-clock {
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--gold);
+      min-width: 56px;
+    }
+
+    .timer-clock.running {
+      color: #4ade80;
+    }
+
+    .timer-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .t-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .t-btn.go {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #111;
     }
 
     .primary-btn {
@@ -262,13 +435,12 @@
       padding: 15px;
       border: none;
       border-radius: 15px;
-      background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+      background: linear-gradient(135deg, var(--gold), var(--gold-2));
       color: #111;
       font-size: 15px;
-      font-weight: 800;
+      font-weight: 900;
       cursor: pointer;
-      box-shadow: 0 6px 20px var(--gold-glow);
-      transition: transform 0.15s ease;
+      box-shadow: 0 6px 22px var(--gold-glow);
     }
 
     .primary-btn:disabled {
@@ -277,37 +449,47 @@
       box-shadow: none;
     }
 
-    .primary-btn:active:not(:disabled) {
-      transform: scale(0.98);
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.22s ease;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .lesson-card {
       background: var(--card);
-      border: 1px solid var(--card-border);
+      border: 1px solid var(--border);
       border-radius: 16px;
       padding: 14px;
-      margin-bottom: 12px;
+      margin-bottom: 11px;
     }
 
     .lesson-title {
-      font-size: 15px;
-      font-weight: 700;
+      font-size: 14.5px;
+      font-weight: 800;
       color: var(--gold);
       margin-bottom: 6px;
     }
 
-    .lesson-text {
+    .lesson-steps {
       font-size: 13px;
-      color: var(--text);
-      line-height: 1.5;
+      line-height: 1.52;
+      white-space: pre-line;
       margin-bottom: 8px;
     }
 
-    .lesson-mistake {
+    .lesson-err {
       font-size: 12px;
       color: #fca5a5;
       background: rgba(239, 68, 68, 0.12);
-      border-left: 3px solid #ef4444;
+      border-left: 3px solid var(--danger);
       padding: 8px 10px;
       border-radius: 8px;
     }
@@ -315,23 +497,23 @@
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: 9px;
+      margin-bottom: 14px;
     }
 
     .stat-box {
       background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 16px;
-      padding: 14px 10px;
+      border: 1px solid var(--border);
+      border-radius: 15px;
+      padding: 13px 8px;
       text-align: center;
     }
 
     .stat-val {
-      font-size: 20px;
-      font-weight: 800;
+      font-size: 19px;
+      font-weight: 900;
       color: var(--gold);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
 
     .stat-lbl {
@@ -345,64 +527,45 @@
       justify-content: space-between;
       padding: 12px 14px;
       background: var(--card);
-      border: 1px solid var(--card-border);
+      border: 1px solid var(--border);
       border-radius: 14px;
       margin-bottom: 8px;
     }
 
     .lb-row.me {
       border-color: var(--gold);
-      background: rgba(245, 183, 49, 0.1);
-    }
-
-    .lb-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .lb-rank {
-      width: 26px;
-      font-weight: 800;
-      color: var(--gold);
-    }
-
-    .lb-pts {
-      font-weight: 700;
-      color: var(--gold);
-      font-size: 14px;
+      background: rgba(245, 183, 49, 0.11);
     }
 
     .bottom-nav {
       position: fixed;
-      bottom: 14px;
-      left: 16px;
-      right: 16px;
-      background: rgba(18, 22, 31, 0.94);
-      border: 1px solid var(--card-border);
+      bottom: 12px;
+      left: 14px;
+      right: 14px;
+      background: rgba(15, 19, 28, 0.95);
+      border: 1px solid var(--border);
       backdrop-filter: blur(16px);
       border-radius: 20px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       padding: 6px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-      z-index: 50;
+      z-index: 60;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
     }
 
     .nav-btn {
       background: transparent;
       border: none;
       color: var(--muted);
-      padding: 9px 4px;
+      padding: 8px 4px;
       border-radius: 14px;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 3px;
-      transition: 0.2s;
     }
 
     .nav-btn.active {
@@ -413,12 +576,12 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.72);
+      background: rgba(0, 0, 0, 0.74);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 18px;
-      z-index: 120;
+      z-index: 140;
     }
 
     .modal-backdrop.open {
@@ -427,52 +590,27 @@
 
     .modal-card {
       width: 100%;
-      max-width: 440px;
-      background: #141923;
+      max-width: 430px;
+      background: #141925;
       border: 1px solid rgba(245, 183, 49, 0.35);
       border-radius: 20px;
       padding: 18px;
-    }
-
-    .modal-title {
-      font-size: 17px;
-      font-weight: 800;
-      color: var(--gold);
-      margin-bottom: 10px;
-    }
-
-    .modal-body {
-      font-size: 13px;
-      line-height: 1.55;
-      color: var(--text);
-      margin-bottom: 14px;
-    }
-
-    .close-btn {
-      width: 100%;
-      padding: 12px;
-      border-radius: 12px;
-      border: none;
-      background: var(--gold);
-      color: #111;
-      font-weight: 800;
-      cursor: pointer;
     }
 
     .toast {
       position: fixed;
       top: 16px;
       left: 50%;
-      transform: translateX(-50%) translateY(-80px);
-      background: var(--success);
+      transform: translateX(-50%) translateY(-85px);
+      background: var(--ok);
       color: #fff;
       padding: 10px 18px;
       border-radius: 99px;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 13px;
-      box-shadow: 0 8px 24px rgba(34, 197, 94, 0.35);
-      transition: transform 0.3s ease;
-      z-index: 150;
+      z-index: 250;
+      transition: transform 0.28s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     }
 
     .toast.show {
@@ -481,6 +619,19 @@
   </style>
 </head>
 <body>
+  <!-- Сильный экран поддержки при открытии -->
+  <div id="splashScreen" class="splash">
+    <div class="splash-box">
+      <div class="splash-tag">Режим 3/4 • Фокус и характер</div>
+      <div class="splash-title">Твоя форма куётся <span>сегодня</span>, а не «с понедельника»</div>
+      <div class="splash-quote">
+        <strong>Слово перед стартом:</strong>
+        Никто не придёт и не сделает за тебя ни одного повторения. Усталость в голове проходит быстрее, чем кажется — стоит сделать первый подход. Тренируйся 3 дня в неделю на максимум, давай телу 4 дня восстановления и не сдавайся, когда тяжело. Каждый подход строит твою дисциплину.
+      </div>
+      <button class="primary-btn" id="enterAppBtn">Я готов — к тренировке</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast">+100 очков засчитано!</div>
 
   <div class="header">
@@ -491,24 +642,48 @@
         <span id="userRank">Новичок 🥉</span>
       </div>
     </div>
-    <div class="streak-badge">🔥 <span id="streakCount">0</span> дн.</div>
+    <div class="badges-right">
+      <div class="pill-badge">🔥 <span id="streakVal">0</span> дн.</div>
+      <div class="pill-badge">⭐ <span id="pointsVal">0</span></div>
+    </div>
   </div>
 
+  <!-- Ритм 3 тренировки / 4 отдыха в неделю -->
+  <div class="rhythm-card">
+    <div>
+      <div class="rhythm-title">План недели: 3 тренировки / 4 отдыха</div>
+      <div class="rhythm-sub" id="rhythmHint">Выбери часть тела, включи таймер на упражнении и закрой тренировку дня.</div>
+    </div>
+    <div class="rhythm-counter">
+      <strong id="weekDoneVal">0/3</strong>
+      <span>дней в нед.</span>
+    </div>
+  </div>
+
+  <!-- Вкладка 1: Тренировка -->
   <div id="tab-workout" class="tab-content active">
-    <div class="section-title">Выбери инвентарь</div>
-    <div class="inv-grid" id="invGrid">
-      <button class="inv-btn active" data-inv="none">⚡ Без инвентаря</button>
-      <button class="inv-btn" data-inv="dumbbells">🏋️ Гантели</button>
-      <button class="inv-btn" data-inv="barbell">🔩 Штанга</button>
-      <button class="inv-btn" data-inv="pullup">🤸 Турник</button>
-      <button class="inv-btn" data-inv="bands">🪢 Эспандер</button>
-      <button class="inv-btn" data-inv="mat">🧘 Коврик + пресс</button>
+    <div class="section-title">1. Выбери часть тела</div>
+    <div class="chips-grid" id="muscleGrid">
+      <button class="chip-btn active" data-muscle="chest_tri">💪 Грудь и трицепс</button>
+      <button class="chip-btn" data-muscle="back_bi">🧲 Спина и бицепс</button>
+      <button class="chip-btn" data-muscle="legs_glutes">🦵 Ноги и ягодицы</button>
+      <button class="chip-btn" data-muscle="shoulders_core">⚡ Плечи и пресс</button>
+    </div>
+
+    <div class="section-title">2. Выбери инвентарь</div>
+    <div class="chips-grid-3" id="invGrid">
+      <button class="chip-btn active" data-inv="none">⚡ Без инв.</button>
+      <button class="chip-btn" data-inv="dumbbells">🏋️ Гантели</button>
+      <button class="chip-btn" data-inv="barbell">🔩 Штанга</button>
+      <button class="chip-btn" data-inv="pullup">🤸 Турник</button>
+      <button class="chip-btn" data-inv="bands">🪢 Эспандер</button>
+      <button class="chip-btn" data-inv="mat">🧘 Коврик</button>
     </div>
 
     <div class="card">
-      <div class="workout-head">
-        <h2 id="planTitle">Без инвентаря</h2>
-        <span class="workout-time" id="planTime">20 мин</span>
+      <div class="workout-top">
+        <h2 id="planHeading">Грудь и трицепс</h2>
+        <span class="meta-tag" id="planMeta">6 упражнений</span>
       </div>
       <div class="progress-bar">
         <div class="progress-fill" id="progressFill"></div>
@@ -519,13 +694,15 @@
     <button class="primary-btn" id="finishBtn">Засчитать тренировку (+100 очков)</button>
   </div>
 
+  <!-- Вкладка 2: Курс техники -->
   <div id="tab-course" class="tab-content">
-    <div class="section-title">Мини-курс: база техники</div>
+    <div class="section-title">Мини-курс по технике</div>
     <div id="courseList"></div>
   </div>
 
+  <!-- Вкладка 3: Профиль -->
   <div id="tab-profile" class="tab-content">
-    <div class="section-title">Твоя статистика</div>
+    <div class="section-title">Статистика и график 3/4</div>
     <div class="stats-grid">
       <div class="stat-box">
         <div class="stat-val" id="statPoints">0</div>
@@ -540,36 +717,38 @@
         <div class="stat-lbl">Серия дней</div>
       </div>
     </div>
-
     <div class="card">
-      <h2 style="font-size: 16px; margin-bottom: 8px;">Правило серии дней</h2>
-      <p style="font-size: 13px; color: var(--muted); line-height: 1.5;">
-        Тренировка засчитывается один раз в день. Выполняй её каждый день, чтобы растить серию — при пропуске дня серия сбрасывается.
+      <h2 style="font-size: 15px; margin-bottom: 8px; color: var(--gold);">Почему 3 тренировки и 4 дня отдыха?</h2>
+      <p style="font-size: 13px; color: var(--muted); line-height: 1.55;">
+        Мышцы растут и крепнут во время восстановления. 3 качественные тренировки в неделю по частям тела + 4 дня отдыха и лёгкой активности защищают от перетрена и держат стабильный прогресс.
       </p>
     </div>
   </div>
 
+  <!-- Вкладка 4: Топ -->
   <div id="tab-leaderboard" class="tab-content">
-    <div class="section-title">Топ атлетов</div>
+    <div class="section-title">Таблица лидеров</div>
     <div id="lbList"></div>
   </div>
 
+  <!-- Модалка техники -->
   <div id="techModal" class="modal-backdrop">
     <div class="modal-card">
-      <div class="modal-title" id="modalTitle">Техника</div>
-      <div class="modal-body" id="modalBody"></div>
-      <button class="close-btn" id="closeModalBtn">Понятно</button>
+      <div class="lesson-title" id="modalTitle">Техника</div>
+      <div class="lesson-steps" id="modalSteps"></div>
+      <div class="lesson-err" id="modalErr"></div>
+      <button class="primary-btn" style="margin-top: 14px; padding: 12px;" id="closeModalBtn">Понятно</button>
     </div>
   </div>
 
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="workout">
       <span>💪</span>
-      <span>Тренировка</span>
+      <span>План</span>
     </button>
     <button class="nav-btn" data-tab="course">
       <span>📖</span>
-      <span>Курс</span>
+      <span>Техника</span>
     </button>
     <button class="nav-btn" data-tab="profile">
       <span>👤</span>
@@ -588,199 +767,236 @@
       tg.expand();
     }
 
-    const TECH_GUIDE = {
-      "Бёрпи": {
-        steps: "1. Из положения стоя уйди в присед и поставь ладони на пол.\n2. Отпрыгни ногами в планку.\n3. Сделай отжимание, подтяни стопы к рукам и выпрыгни вверх.",
-        mistake: "Не прогибай поясницу в нижней точке планки и не округляй спину при прыжке."
+    document.getElementById("enterAppBtn").onclick = () => {
+      document.getElementById("splashScreen").classList.add("hide");
+    };
+
+    const TECH = {
+      "Классические отжимания": {
+        steps: "1. Кисти чуть шире плеч, корпус ровный от головы до пяток.\n2. Опускайся на вдохе до угла ~45° в локтях.\n3. На выдохе мощно выжми себя вверх.",
+        err: "Не проваливай поясницу и не разводи локти строго в стороны под 90°."
       },
-      "Приседания": {
-        steps: "1. Стопы на ширине плеч, носки слегка врозь.\n2. Отведи таз назад и вниз до параллели бедра с полом.\n3. Выжми себя вверх через пятки, напрягая ягодицы.",
-        mistake: "Не заваливай колени внутрь и не отрывай пятки от пола."
+      "Отжимания с акцентом на трицепс": {
+        steps: "1. Поставь кисти уже плеч, локти веди вдоль рёбер.\n2. Опусти грудь вниз, сохраняя плотный корпус.\n3. Выпрями руки за счёт трицепса.",
+        err: "Не расставляй локти в стороны — нагрузка уйдёт в грудь и плечи."
       },
-      "Отжимания": {
-        steps: "1. Кисти под плечами, тело в ровной линии от головы до пяток.\n2. Опустись вниз с углом в локтях около 45° к корпусу.\n3. Мощно выжми себя вверх на выдохе.",
-        mistake: "Не разводи локти строго в стороны под 90° и не опускай таз на пол."
+      "Алмазные отжимания": {
+        steps: "1. Соедини большие и указательные пальцы в ромб под грудью.\n2. Опускайся подконтрольно, держа локти близко к телу.\n3. Выжми вверх до полного выпрямления рук.",
+        err: "Не перенапрягай шею и не опускай таз на пол."
       },
-      "Планка": {
-        steps: "1. Опора на предплечья и носки, локти строго под плечами.\n2. Подтяни пресс и ягодицы, удерживай нейтральное положение шеи.",
-        mistake: "Не задирай таз высоко вверх и не проваливай поясницу."
+      "Плиометрические отжимания": {
+        steps: "1. Из нижней точки отжимания резко вытолкни корпус вверх.\n2. Мягко приземлись на согнутые руки, гася удар.\n3. Сразу переходи к следующему повторению.",
+        err: "Приземляйся на жёсткий пресс, не проваливая спину."
       },
-      "Выпады назад": {
-        steps: "1. Сделай широкий шаг назад одной ногой.\n2. Опусти заднее колено к полу, сохраняя корпус ровным.\n3. Вернись в исходное положение через переднюю ногу.",
-        mistake: "Не бей коленом об пол и не наклоняй корпус слишком сильно вперёд."
+      "Отжимания с паузой внизу": {
+        steps: "1. Опустись в нижнюю точку и замри на 2 секунды без расслабления.\n2. Удерживай напряжение в груди и трицепсе.\n3. Плавно выжми вверх.",
+        err: "Не «падай» в нижнюю точку без контроля."
       },
-      "Жим гантелей": {
-        steps: "1. Ляг на спину или скамью, гантели на уровне груди.\n2. Выжми гантели вверх и слегка внутрь, не ударяя их друг о друга.\n3. Плавно опусти до растяжения грудных мышц.",
-        mistake: "Не отбивай лопатки от опоры и не бросай вес вниз."
+      "Жим гантелей лёжа": {
+        steps: "1. Гантели на уровне груди, лопатки сведены.\n2. Выжми вверх и слегка внутрь, не ударяя гантели друг о друга.\n3. Медленно опусти до растяжения.",
+        err: "Не отрывай лопатки и не бросай вес вниз."
       },
-      "Тяга в наклоне": {
-        steps: "1. Наклони корпус вперёд примерно на 45°, спина прямая.\n2. Тяни гантели к поясу, сводя лопатки в верхней точке.\n3. Медленно опусти руки вниз.",
-        mistake: "Не округляй спину и не делай рывков всем телом."
+      "Разводка гантелей": {
+        steps: "1. Лёгкий сгиб в локтях зафиксирован на всё движение.\n2. Разведи руки в стороны до комфортного растяжения грудных.\n3. Верни дугой в исходное положение.",
+        err: "Не превращай движение в жим, сгибая и разгибая локти."
       },
-      "Выпады с гантелями": {
-        steps: "1. Возьми гантели по бокам, спина прямая.\n2. Шагни вперёд или назад, опустившись до угла 90° в обоих коленях.\n3. Вернись в старт и смени ногу.",
-        mistake: "Не позволяй переднему колену уходить далеко за носок с потерей равновесия."
+      "Французский жим с гантелью": {
+        steps: "1. Подними гантель над головой, локти направлены вверх.\n2. Согни руки за голову, опуская вес.\n3. Выпрями предплечья за счёт трицепса.",
+        err: "Не разводи локти в стороны и не раскачивай корпус."
       },
-      "Махи в стороны": {
-        steps: "1. Лёгкий наклон корпуса вперёд, локти чуть согнуты.\n2. Поднимай гантели через стороны до уровня плеч.\n3. Опускай подконтрольно без рывков.",
-        mistake: "Не поднимай плечи к ушам трапециями."
+      "Жим штанги лёжа": {
+        steps: "1. Хват чуть шире плеч, опусти гриф к нижней части груди.\n2. Выжми штангу вверх по лёгкой дуге.\n3. Плавно верни на грудь.",
+        err: "Не отбивай гриф от груди и не делай чрезмерный мост."
+      },
+      "Узкий жим штанги": {
+        steps: "1. Хват на ширине плеч или чуть уже.\n2. Опускай гриф к низу груди, ведя локти ближе к корпусу.\n3. Мощно выжми вверх.",
+        err: "Слишком узкий хват может перегрузить запястья — держи кисти ровно."
+      },
+      "Подтягивания широким хватом": {
+        steps: "1. Хват шире плеч, начни движение со сведения лопаток.\n2. Тяни грудь к перекладине.\n3. Плавно опустись вниз.",
+        err: "Не делай рывков ногами и не бросай корпус вниз."
+      },
+      "Подтягивания обратным хватом": {
+        steps: "1. Ладони к себе, хват на ширине плеч.\n2. Подтянись вверх, включая широчайшие и бицепс.\n3. Медленно вернись в вис.",
+        err: "Не работай только за счёт рывка в нижней точке."
+      },
+      "Тяга гантели в наклоне": {
+        steps: "1. Спина прямая, наклон корпуса около 45°.\n2. Тяни гантель к поясу, сводя лопатку.\n3. Плавно опусти руку.",
+        err: "Не скругляй поясницу и не разворачивай корпус рывком."
+      },
+      "Тяга штанги в наклоне": {
+        steps: "1. Колени слегка согнуты, спина ровная.\n2. Тяни гриф к нижней части живота.\n3. Опусти под контролем.",
+        err: "Не тяни за счёт округления спины."
       },
       "Сгибания на бицепс": {
-        steps: "1. Локти прижаты к рёбрам, хват ладонями вперёд или нейтральный.\n2. Подними гантели вверх за счёт бицепса.\n3. Плавно опусти, полностью не расслабляя мышцу.",
-        mistake: "Не раскачивай корпус вперёд-назад, чтобы закинуть вес."
+        steps: "1. Локти прижаты к корпусу.\n2. Подними вес за счёт бицепса без раскачки.\n3. Плавно опусти вниз.",
+        err: "Не помогай себе спиной и бёдрами."
       },
-      "Присед со штангой": {
-        steps: "1. Гриф лежит на трапециях, лопатки сведены.\n2. Сними штангу, сделай вдох в живот, уйди в присед.\n3. На выдохе встань вверх, сохраняя жёсткий корпус.",
-        mistake: "Не скругляй поясницу в нижней точке и не вставай сначала тазом."
+      "Глубокие приседания": {
+        steps: "1. Стопы на ширине плеч, носки слегка врозь.\n2. Уйди в присед с ровной спиной.\n3. Встань вверх через пятки.",
+        err: "Не заваливай колени внутрь."
       },
-      "Жим штанги": {
-        steps: "1. Возьми гриф чуть шире плеч, опусти к нижней части груди.\n2. Выжми штангу вверх по лёгкой дуге к линии глаз.\n3. Плавно верни на грудь.",
-        mistake: "Не отрывай таз и не делай слишком сильный мост в пояснице."
-      },
-      "Тяга штанги": {
-        steps: "1. Наклон корпуса около 45°, спина ровная, пресс напряжён.\n2. Тяни гриф к низу живота или пупку.\n3. Опусти гриф, контролируя движение.",
-        mistake: "Не тяни за счёт округления спины."
-      },
-      "Румынская тяга": {
-        steps: "1. Колени слегка присогнуты и зафиксированы.\n2. Отводи таз назад, ведя гриф вдоль бёдер до натяжения задней поверхности бедра.\n3. Вернись в стойку за счёт ягодиц и бицепса бедра.",
-        mistake: "Не превращай движение в обычный присед и не горби спину."
-      },
-      "Жим стоя": {
-        steps: "1. Штанга на передних дельтах, пресс и ягодицы напряжены.\n2. Выжми штангу строго вверх над головой, чуть подав голову назад.\n3. Верни на грудь.",
-        mistake: "Не проваливай поясницу назад при выжимании."
-      },
-      "Подтягивания": {
-        steps: "1. Хват чуть шире плеч, начни движение со сведения лопаток.\n2. Подтяни грудь к перекладине.\n3. Плавно опустись до полного выпрямления рук.",
-        mistake: "Не дёргай ногами и не делай полуповторения."
-      },
-      "Обратный хват": {
-        steps: "1. Хват на ширине плеч, ладони развёрнуты к себе.\n2. Подтянись вверх, активно включая широчайшие и бицепс.\n3. Медленно опустись вниз.",
-        mistake: "Не бросай тело вниз рывком."
-      },
-      "Подъём ног в висе": {
-        steps: "1. Повисни на турнике, убери раскачку корпуса.\n2. Подними колени или прямые ноги вверх за счёт пресса.\n3. Плавно опусти вниз.",
-        mistake: "Не раскачивайся как маятник."
-      },
-      "Австралийские подтягивания": {
-        steps: "1. Возьмись за низкую перекладину или турник, ноги вытянуты вперёд.\n2. Тяни грудь к перекладине, сохраняя прямую линию тела.\n3. Плавно вернись в вис.",
-        mistake: "Не опускай таз на пол."
-      },
-      "Активный вис": {
-        steps: "1. Повисни на перекладине, слегка напряги мышцы спины и плеч.\n2. Дыши ровно и удерживай хват заданное время.",
-        mistake: "Не задерживай дыхание."
-      },
-      "Тяга резинки к поясу": {
-        steps: "1. Закрепи эспандер на уровне пояса или встань на него ногами.\n2. Тяни ленту назад, сводя лопатки.\n3. Медленно верни руки вперёд.",
-        mistake: "Не позволяй резинке резко дёргать плечи вперёд."
-      },
-      "Жим резинки стоя": {
-        steps: "1. Зафиксируй эспандер под стопами, руки на уровне плеч.\n2. Выжми руки вверх, напрягая пресс.\n3. Плавно опусти вниз.",
-        mistake: "Не прогибай поясницу."
-      },
-      "Присед с резинкой": {
-        steps: "1. Надень ленту на бёдра выше колен или встань на неё.\n2. Сделай присед, слегка давя коленями наружу против сопротивления.\n3. Встань вверх.",
-        mistake: "Не давай коленям сходиться внутрь."
-      },
-      "Разводка на спину": {
-        steps: "1. Возьми эспандер обеими руками на уровне груди.\n2. Разводи руки в стороны до натяжения между лопатками.\n3. Плавно сведи обратно.",
-        mistake: "Не сгибай руки слишком сильно за счёт рывка."
-      },
-      "Тяга на бицепс с резинкой": {
-        steps: "1. Встань серединой ленты на стопы, возьмись за концы.\n2. Согни руки в локтях, поднимая кисти к плечам.\n3. Медленно опусти.",
-        mistake: "Не отводи локти далеко назад."
-      },
-      "Скручивания": {
-        steps: "1. Ляг на спину, колени согнуты, стопы на полу.\n2. Подними лопатки от пола за счёт мышц живота.\n3. Плавно опустись.",
-        mistake: "Не тяни себя за шею руками."
-      },
-      "Подъём ног лёжа": {
-        steps: "1. Ляг на спину, руки под ягодицами или вдоль корпуса.\n2. Подними ровные или слегка согнутые ноги до угла 90°.\n3. Медленно опусти, не касаясь пола пятками.",
-        mistake: "Не отрывай поясницу от коврика при опускании ног."
-      },
-      "Велосипед": {
-        steps: "1. Лёжа на спине, руки за головой, лопатки приподняты.\n2. Тяни противоположный локоть к колену, выпрямляя вторую ногу.\n3. Двигайся плавно и подконтрольно.",
-        mistake: "Не делай слишком быстро за счёт шеи."
+      "Болгарские выпады": {
+        steps: "1. Задняя нога на опоре, корпус слегка наклонён вперёд.\n2. Опустись вниз до угла ~90° в переднем колене.\n3. Поднимись через пятку передней ноги.",
+        err: "Не теряй равновесие и не уводи колено далеко за носок."
       },
       "Ягодичный мостик": {
-        steps: "1. Ляг на спину, стопы на ширине таза рядом с ягодицами.\n2. Вытолкни таз вверх до прямой линии бедра и корпуса.\n3. На секунду сожми ягодицы и опусти таз.",
-        mistake: "Не переразгибай поясницу в верхней точке."
+        steps: "1. Стопы на ширине таза, подбородок слегка к груди.\n2. Вытолкни таз вверх, сожми ягодицы вверху.\n3. Плавно опусти таз.",
+        err: "Не переразгибай поясницу в верхней точке."
       },
-      "Боковая планка": {
-        steps: "1. Опора на одно предплечье и боковую поверхность стопы.\n2. Подними таз так, чтобы тело было ровной линией.\n3. Удерживай положение, затем смени сторону.",
-        mistake: "Не заваливай таз назад или вниз."
+      "Присед со штангой": {
+        steps: "1. Гриф на трапециях, корпус жёсткий.\n2. Уйди вниз с прямой спиной.\n3. Встань вверх на выдохе.",
+        err: "Не скругляй поясницу внизу."
+      },
+      "Румынская тяга со штангой": {
+        steps: "1. Колени слегка согнуты и зафиксированы.\n2. Отводи таз назад, ведя гриф вдоль бёдер.\n3. Вернись в стойку за счёт ягодиц и бицепса бедра.",
+        err: "Не скругляй спину и не сгибай колени слишком глубоко."
+      },
+      "Жим стоя / армейский жим": {
+        steps: "1. Пресс и ягодицы напряжены, вес на уровне ключиц.\n2. Выжми вверх над головой, слегка подав голову назад.\n3. Плавно опусти вниз.",
+        err: "Не проваливай поясницу назад."
+      },
+      "Махи в стороны": {
+        steps: "1. Лёгкий наклон вперёд, локти чуть согнуты.\n2. Поднимай руки в стороны до уровня плеч.\n3. Медленно опусти.",
+        err: "Не поднимай плечи к ушам."
+      },
+      "Планка": {
+        steps: "1. Предплечья на полу, локти под плечами.\n2. Напряги пресс и ягодицы, держи прямую линию.\n3. Дыши ровно.",
+        err: "Не задирай таз вверх и не провисай в пояснице."
+      },
+      "Подъём ног лёжа": {
+        steps: "1. Поясница прижата к полу.\n2. Подними ноги вверх за счёт низа пресса.\n3. Медленно опусти, не касаясь пола пятками.",
+        err: "Не отрывай поясницу от коврика."
+      },
+      "Велосипед на пресс": {
+        steps: "1. Лопатки приподняты, руки у висков.\n2. Тяни локоть к противоположному колену.\n3. Двигайся плавно без рывков шеей.",
+        err: "Не тяни голову руками."
       }
     };
 
-    const PLANS = {
-      none: {
-        title: "Без инвентаря",
-        time: "20 мин",
-        items: [
-          { name: "Бёрпи", reps: "3 × 10" },
-          { name: "Приседания", reps: "4 × 20" },
-          { name: "Отжимания", reps: "4 × 15" },
-          { name: "Выпады назад", reps: "3 × 12 на ногу" },
-          { name: "Планка", reps: "3 × 45 сек" }
+    const MUSCLE_NAMES = {
+      chest_tri: "Грудь и трицепс",
+      back_bi: "Спина и бицепс",
+      legs_glutes: "Ноги и ягодицы",
+      shoulders_core: "Плечи и пресс"
+    };
+
+    const INV_NAMES = {
+      none: "Без инвентаря",
+      dumbbells: "Гантели",
+      barbell: "Штанга",
+      pullup: "Турник",
+      bands: "Эспандер",
+      mat: "Коврик"
+    };
+
+    const POOLS = {
+      chest_tri: {
+        none: [
+          { name: "Классические отжимания", sets: "4 × 15", sec: 45 },
+          { name: "Отжимания с акцентом на трицепс", sets: "4 × 12", sec: 45 },
+          { name: "Алмазные отжимания", sets: "3 × 10", sec: 45 },
+          { name: "Отжимания с паузой внизу", sets: "3 × 10", sec: 40 },
+          { name: "Плиометрические отжимания", sets: "3 × 8", sec: 60 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
+        ],
+        dumbbells: [
+          { name: "Жим гантелей лёжа", sets: "4 × 12", sec: 60 },
+          { name: "Разводка гантелей", sets: "3 × 15", sec: 45 },
+          { name: "Французский жим с гантелью", sets: "3 × 12", sec: 45 },
+          { name: "Классические отжимания", sets: "3 × макс", sec: 45 },
+          { name: "Отжимания с акцентом на трицепс", sets: "3 × 12", sec: 45 }
+        ],
+        barbell: [
+          { name: "Жим штанги лёжа", sets: "4 × 8", sec: 75 },
+          { name: "Узкий жим штанги", sets: "4 × 10", sec: 60 },
+          { name: "Жим стоя / армейский жим", sets: "3 × 10", sec: 60 },
+          { name: "Классические отжимания", sets: "3 × 15", sec: 45 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ]
       },
-      dumbbells: {
-        title: "С гантелями",
-        time: "25 мин",
-        items: [
-          { name: "Жим гантелей", reps: "4 × 12" },
-          { name: "Тяга в наклоне", reps: "4 × 12" },
-          { name: "Выпады с гантелями", reps: "3 × 12 на ногу" },
-          { name: "Махи в стороны", reps: "3 × 15" },
-          { name: "Сгибания на бицепс", reps: "3 × 12" }
+      back_bi: {
+        none: [
+          { name: "Подтягивания широким хватом", sets: "4 × макс", sec: 60 },
+          { name: "Подтягивания обратным хватом", sets: "3 × макс", sec: 60 },
+          { name: "Сгибания на бицепс", sets: "3 × 15", sec: 45 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 },
+          { name: "Ягодичный мостик", sets: "3 × 15", sec: 40 }
+        ],
+        dumbbells: [
+          { name: "Тяга гантели в наклоне", sets: "4 × 12", sec: 60 },
+          { name: "Сгибания на бицепс", sets: "4 × 12", sec: 45 },
+          { name: "Махи в стороны", sets: "3 × 15", sec: 40 },
+          { name: "Подтягивания широким хватом", sets: "3 × макс", sec: 60 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
+        ],
+        barbell: [
+          { name: "Тяга штанги в наклоне", sets: "4 × 10", sec: 75 },
+          { name: "Румынская тяга со штангой", sets: "3 × 10", sec: 75 },
+          { name: "Сгибания на бицепс", sets: "3 × 12", sec: 45 },
+          { name: "Подтягивания обратным хватом", sets: "3 × макс", sec: 60 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ]
       },
-      barbell: {
-        title: "Со штангой",
-        time: "30 мин",
-        items: [
-          { name: "Присед со штангой", reps: "4 × 8" },
-          { name: "Жим штанги", reps: "4 × 8" },
-          { name: "Тяга штанги", reps: "4 × 10" },
-          { name: "Румынская тяга", reps: "3 × 10" },
-          { name: "Жим стоя", reps: "3 × 10" }
+      legs_glutes: {
+        none: [
+          { name: "Глубокие приседания", sets: "4 × 20", sec: 45 },
+          { name: "Болгарские выпады", sets: "3 × 12 на ногу", sec: 60 },
+          { name: "Ягодичный мостик", sets: "4 × 15", sec: 45 },
+          { name: "Подъём ног лёжа", sets: "3 × 15", sec: 40 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
+        ],
+        dumbbells: [
+          { name: "Глубокие приседания", sets: "4 × 15", sec: 60 },
+          { name: "Болгарские выпады", sets: "3 × 12 на ногу", sec: 60 },
+          { name: "Румынская тяга со штангой", sets: "3 × 12", sec: 60 },
+          { name: "Ягодичный мостик", sets: "4 × 15", sec: 45 },
+          { name: "Велосипед на пресс", sets: "3 × 30 сек", sec: 30 }
+        ],
+        barbell: [
+          { name: "Присед со штангой", sets: "4 × 8", sec: 90 },
+          { name: "Румынская тяга со штангой", sets: "4 × 10", sec: 75 },
+          { name: "Болгарские выпады", sets: "3 × 10 на ногу", sec: 60 },
+          { name: "Ягодичный мостик", sets: "3 × 15", sec: 45 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ]
       },
-      pullup: {
-        title: "На турнике",
-        time: "25 мин",
-        items: [
-          { name: "Подтягивания", reps: "4 × макс" },
-          { name: "Обратный хват", reps: "3 × 8" },
-          { name: "Подъём ног в висе", reps: "3 × 12" },
-          { name: "Австралийские подтягивания", reps: "3 × 12" },
-          { name: "Активный вис", reps: "3 × 40 сек" }
-        ]
-      },
-      bands: {
-        title: "Эспандер / резинки",
-        time: "20 мин",
-        items: [
-          { name: "Присед с резинкой", reps: "4 × 15" },
-          { name: "Тяга резинки к поясу", reps: "4 × 15" },
-          { name: "Жим резинки стоя", reps: "3 × 15" },
-          { name: "Разводка на спину", reps: "3 × 15" },
-          { name: "Тяга на бицепс с резинкой", reps: "3 × 15" }
-        ]
-      },
-      mat: {
-        title: "Коврик + пресс",
-        time: "20 мин",
-        items: [
-          { name: "Скручивания", reps: "4 × 20" },
-          { name: "Подъём ног лёжа", reps: "3 × 15" },
-          { name: "Велосипед", reps: "3 × 30 сек" },
-          { name: "Ягодичный мостик", reps: "4 × 15" },
-          { name: "Боковая планка", reps: "3 × 30 сек на сторону" }
+      shoulders_core: {
+        none: [
+          { name: "Жим стоя / армейский жим", sets: "4 × 12", sec: 45 },
+          { name: "Махи в стороны", sets: "4 × 15", sec: 40 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 },
+          { name: "Подъём ног лёжа", sets: "4 × 15", sec: 40 },
+          { name: "Велосипед на пресс", sets: "3 × 35 сек", sec: 35 }
+        ],
+        dumbbells: [
+          { name: "Жим стоя / армейский жим", sets: "4 × 12", sec: 60 },
+          { name: "Махи в стороны", sets: "4 × 15", sec: 40 },
+          { name: "Тяга гантели в наклоне", sets: "3 × 12", sec: 60 },
+          { name: "Подъём ног лёжа", sets: "3 × 15", sec: 40 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
+        ],
+        barbell: [
+          { name: "Жим стоя / армейский жим", sets: "4 × 8", sec: 75 },
+          { name: "Тяга штанги в наклоне", sets: "3 × 10", sec: 60 },
+          { name: "Махи в стороны", sets: "3 × 15", sec: 40 },
+          { name: "Подъём ног лёжа", sets: "3 × 15", sec: 40 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ]
       }
     };
 
-    function localDateKey(offsetDays = 0) {
+    function getExercisesFor(muscle, inv) {
+      const mPool = POOLS[muscle] || POOLS.chest_tri;
+      if (mPool[inv]) return mPool[inv];
+      const base = mPool.none || [];
+      return base.map((ex, i) => ({
+        ...ex,
+        name: i === 0 ? `${ex.name} (${INV_NAMES[inv] || "инв."})` : ex.name
+      }));
+    }
+
+    function dateKey(offsetDays = 0) {
       const d = new Date();
       d.setDate(d.getDate() + offsetDays);
       const y = d.getFullYear();
@@ -789,45 +1005,53 @@
       return `${y}-${m}-${day}`;
     }
 
+    function weekKey() {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), 0, 1);
+      const days = Math.floor((now - start) / 86400000);
+      const w = Math.ceil((days + start.getDay() + 1) / 7);
+      return `${now.getFullYear()}-W${w}`;
+    }
+
     const tgUser = tg?.initDataUnsafe?.user;
     const displayName = tgUser?.first_name || "Атлет";
     document.getElementById("userName").textContent = displayName;
     document.getElementById("avatarLetter").textContent = displayName[0].toUpperCase();
 
-    let state = JSON.parse(localStorage.getItem("coach_state") || "null") || {
+    let state = JSON.parse(localStorage.getItem("coach_v3_state") || "null") || {
+      muscle: "chest_tri",
       inv: "none",
       points: 0,
       workouts: 0,
       streak: 0,
-      lastDate: null
+      lastDate: null,
+      weekId: weekKey(),
+      weekCount: 0
     };
 
-    let completedSet = new Set();
-
-    function showToast(text, isError = false) {
-      const toast = document.getElementById("toast");
-      toast.textContent = text;
-      toast.style.background = isError ? "#ef4444" : "#22c55e";
-      toast.classList.add("show");
-      setTimeout(() => toast.classList.remove("show"), 2500);
+    if (state.weekId !== weekKey()) {
+      state.weekId = weekKey();
+      state.weekCount = 0;
     }
 
-    function updateFinishButton() {
-      const btn = document.getElementById("finishBtn");
-      const doneToday = state.lastDate === localDateKey(0);
-      if (doneToday) {
-        btn.disabled = true;
-        btn.textContent = "Сегодня уже засчитано (ждём завтра)";
-      } else {
-        btn.disabled = false;
-        btn.textContent = "Засчитать тренировку (+100 очков)";
-      }
+    let doneSet = new Set();
+    let timerSeconds = {};
+    let timerRunning = {};
+    let intervalId = null;
+
+    function fmtTime(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      const mm = String(Math.floor(s / 60)).padStart(2, "0");
+      const ss = String(s % 60).padStart(2, "0");
+      return `${mm}:${ss}`;
     }
 
-    function saveState() {
-      localStorage.setItem("coach_state", JSON.stringify(state));
-      updateStatsUI();
-      updateFinishButton();
+    function showToast(msg, bad = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.background = bad ? "var(--danger)" : "var(--ok)";
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2400);
     }
 
     function getRank(pts) {
@@ -837,141 +1061,249 @@
       return "Новичок 🥉";
     }
 
-    function updateStatsUI() {
+    function updateHeaderAndStats() {
+      if (state.weekId !== weekKey()) {
+        state.weekId = weekKey();
+        state.weekCount = 0;
+      }
+      document.getElementById("streakVal").textContent = state.streak;
+      document.getElementById("pointsVal").textContent = state.points;
       document.getElementById("statPoints").textContent = state.points;
       document.getElementById("statWorkouts").textContent = state.workouts;
       document.getElementById("statStreak").textContent = state.streak;
-      document.getElementById("streakCount").textContent = state.streak;
       document.getElementById("userRank").textContent = getRank(state.points);
+      document.getElementById("weekDoneVal").textContent = `${state.weekCount}/3`;
+
+      const hint = document.getElementById("rhythmHint");
+      if (state.weekCount >= 3) {
+        hint.textContent = "Цель 3/3 тренировок на неделю выполнена! Остальные дни — восстановление и отдых.";
+      } else {
+        hint.textContent = `Осталось ${3 - state.weekCount} тренировок до недельной нормы (3 из 7 дней, 4 дня отдых).`;
+      }
+
+      const btn = document.getElementById("finishBtn");
+      if (state.lastDate === dateKey(0)) {
+        btn.disabled = true;
+        btn.textContent = "Сегодня уже засчитано (ждём завтра)";
+      } else {
+        btn.disabled = false;
+        btn.textContent = "Засчитать тренировку (+100 очков)";
+      }
+
       renderLeaderboard();
     }
 
-    function openTechModal(exName) {
-      const info = TECH_GUIDE[exName] || {
-        steps: "Держи корпус под контролем, дыши ровно и выполняй движение без резких рывков.",
-        mistake: "Не спеши и следи за положением спины."
+    function saveState() {
+      localStorage.setItem("coach_v3_state", JSON.stringify(state));
+      updateHeaderAndStats();
+    }
+
+    function openTech(exName) {
+      const cleanName = exName.replace(/\s*\([^)]*\)$/, "");
+      const info = TECH[cleanName] || TECH[exName] || {
+        steps: "1. Займи устойчивое исходное положение и напряги корпус.\n2. Выполняй движение плавно в полной амплитуде.\n3. Дыши ровно, без резких рывков.",
+        err: "Не спеши и следи за положением спины и суставов."
       };
       document.getElementById("modalTitle").textContent = "📖 " + exName;
-      document.getElementById("modalBody").innerHTML = `
-        <div style="white-space: pre-line; margin-bottom: 10px;">${info.steps}</div>
-        <div class="lesson-mistake"><b>Частая ошибка:</b> ${info.mistake}</div>
-      `;
+      document.getElementById("modalSteps").textContent = info.steps;
+      document.getElementById("modalErr").innerHTML = `<b>Частая ошибка:</b> ${info.err}`;
       document.getElementById("techModal").classList.add("open");
     }
 
     document.getElementById("closeModalBtn").onclick = () => {
       document.getElementById("techModal").classList.remove("open");
     };
-
     document.getElementById("techModal").onclick = (e) => {
-      if (e.target.id === "techModal") {
-        e.currentTarget.classList.remove("open");
-      }
+      if (e.target.id === "techModal") e.currentTarget.classList.remove("open");
     };
 
-    function renderWorkout() {
-      const plan = PLANS[state.inv] || PLANS.none;
-      document.getElementById("planTitle").textContent = plan.title;
-      document.getElementById("planTime").textContent = plan.time;
+    function resetAllTimers() {
+      Object.keys(timerRunning).forEach(k => (timerRunning[k] = false));
+      timerSeconds = {};
+    }
 
-      const list = document.getElementById("exerciseList");
-      list.innerHTML = "";
-      plan.items.forEach((ex, idx) => {
-        const div = document.createElement("div");
-        div.className = "exercise-item" + (completedSet.has(idx) ? " done" : "");
-        div.innerHTML = `
-          <div class="ex-main">
-            <div class="check-circle">✓</div>
-            <div>
-              <div class="ex-name">${ex.name}</div>
-              <div class="ex-reps">${ex.reps}</div>
+    function renderWorkout() {
+      const listEl = document.getElementById("exerciseList");
+      const exercises = getExercisesFor(state.muscle, state.inv);
+      document.getElementById("planHeading").textContent = MUSCLE_NAMES[state.muscle] || "Тренировка";
+      document.getElementById("planMeta").textContent = `${exercises.length} упр. • ${INV_NAMES[state.inv]}`;
+
+      listEl.innerHTML = "";
+      exercises.forEach((ex, idx) => {
+        if (typeof timerSeconds[idx] !== "number") {
+          timerSeconds[idx] = ex.sec || 45;
+        }
+        const isDone = doneSet.has(idx);
+        const isRun = !!timerRunning[idx];
+
+        const card = document.createElement("div");
+        card.className = "ex-card" + (isDone ? " done" : "");
+        card.innerHTML = `
+          <div class="ex-head">
+            <div class="ex-check-area" data-idx="${idx}">
+              <div class="circle">✓</div>
+              <div>
+                <div class="ex-title">${idx + 1}. ${ex.name}</div>
+                <div class="ex-sets">${ex.sets}</div>
+              </div>
+            </div>
+            <button class="small-btn" type="button" data-tech="${ex.name}">📖 Техника</button>
+          </div>
+          <div class="timer-row">
+            <div class="timer-clock ${isRun ? "running" : ""}" id="clk-${idx}">${fmtTime(timerSeconds[idx])}</div>
+            <div class="timer-controls">
+              <button class="t-btn go" type="button" data-act="toggle" data-idx="${idx}">${isRun ? "Пауза" : "Старт"}</button>
+              <button class="t-btn" type="button" data-act="preset" data-sec="30" data-idx="${idx}">30s</button>
+              <button class="t-btn" type="button" data-act="preset" data-sec="45" data-idx="${idx}">45s</button>
+              <button class="t-btn" type="button" data-act="preset" data-sec="60" data-idx="${idx}">60s</button>
+              <button class="t-btn" type="button" data-act="reset" data-sec="${ex.sec || 45}" data-idx="${idx}">↺</button>
             </div>
           </div>
-          <button class="tech-btn" type="button">📖 Техника</button>
         `;
-        div.querySelector(".ex-main").onclick = () => {
-          if (completedSet.has(idx)) completedSet.delete(idx);
-          else completedSet.add(idx);
+
+        card.querySelector(".ex-check-area").onclick = () => {
+          if (doneSet.has(idx)) doneSet.delete(idx);
+          else doneSet.add(idx);
           renderWorkout();
         };
-        div.querySelector(".tech-btn").onclick = (e) => {
-          e.stopPropagation();
-          openTechModal(ex.name);
-        };
-        list.appendChild(div);
+
+        card.querySelector(".small-btn").onclick = () => openTech(ex.name);
+
+        card.querySelectorAll(".t-btn").forEach(btn => {
+          btn.onclick = () => {
+            const act = btn.dataset.act;
+            const i = Number(btn.dataset.idx);
+            if (act === "toggle") {
+              timerRunning[i] = !timerRunning[i];
+              if (timerRunning[i] && timerSeconds[i] <= 0) {
+                timerSeconds[i] = exercises[i]?.sec || 45;
+              }
+            } else if (act === "preset") {
+              timerRunning[i] = false;
+              timerSeconds[i] = Number(btn.dataset.sec);
+            } else if (act === "reset") {
+              timerRunning[i] = false;
+              timerSeconds[i] = Number(btn.dataset.sec);
+            }
+            renderWorkout();
+          };
+        });
+
+        listEl.appendChild(card);
       });
 
-      const pct = Math.round((completedSet.size / plan.items.length) * 100);
+      const pct = exercises.length ? Math.round((doneSet.size / exercises.length) * 100) : 0;
       document.getElementById("progressFill").style.width = pct + "%";
     }
 
+    if (intervalId) clearInterval(intervalId);
+    intervalId = setInterval(() => {
+      let ticked = false;
+      Object.keys(timerRunning).forEach(k => {
+        if (timerRunning[k]) {
+          if (timerSeconds[k] > 0) {
+            timerSeconds[k] -= 1;
+            ticked = true;
+          } else {
+            timerRunning[k] = false;
+            ticked = true;
+            showToast(`Время вышло по упражнению #${Number(k) + 1}!`);
+          }
+        }
+      });
+      if (ticked) {
+        const exercises = getExercisesFor(state.muscle, state.inv);
+        exercises.forEach((_, idx) => {
+          const clk = document.getElementById(`clk-${idx}`);
+          if (clk) {
+            clk.textContent = fmtTime(timerSeconds[idx] ?? 0);
+            clk.classList.toggle("running", !!timerRunning[idx]);
+          }
+        });
+      }
+    }, 1000);
+
     function renderCourse() {
-      const courseContainer = document.getElementById("courseList");
-      const entries = Object.entries(TECH_GUIDE);
-      courseContainer.innerHTML = entries.map(([name, info]) => `
+      const el = document.getElementById("courseList");
+      el.innerHTML = Object.entries(TECH).map(([title, item]) => `
         <div class="lesson-card">
-          <div class="lesson-title">${name}</div>
-          <div class="lesson-text" style="white-space: pre-line;">${info.steps}</div>
-          <div class="lesson-mistake"><b>Ошибка:</b> ${info.mistake}</div>
+          <div class="lesson-title">${title}</div>
+          <div class="lesson-steps">${item.steps}</div>
+          <div class="lesson-err"><b>Ошибка:</b> ${item.err}</div>
         </div>
       `).join("");
     }
 
     function renderLeaderboard() {
-      const demo = [
-        { name: "Артём", points: 1400 },
-        { name: "Максим", points: 900 },
-        { name: "Дима", points: 500 },
-        { name: displayName + " (Вы)", points: state.points, me: true }
-      ].sort((a, b) => b.points - a.points);
+      const rows = [
+        { name: "Артём", pts: 1400 },
+        { name: "Максим", pts: 900 },
+        { name: "Дима", pts: 500 },
+        { name: `${displayName} (Вы)`, pts: state.points, me: true }
+      ].sort((a, b) => b.pts - a.pts);
 
       const medals = ["🥇", "🥈", "🥉"];
-      const lb = document.getElementById("lbList");
-      lb.innerHTML = demo.map((u, i) => `
-        <div class="lb-row ${u.me ? "me" : ""}">
-          <div class="lb-left">
-            <div class="lb-rank">${medals[i] || "#" + (i + 1)}</div>
-            <div>${u.name}</div>
-          </div>
-          <div class="lb-pts">${u.points} очк.</div>
+      document.getElementById("lbList").innerHTML = rows.map((r, i) => `
+        <div class="lb-row ${r.me ? "me" : ""}">
+          <div><b>${medals[i] || "#" + (i + 1)}</b> ${r.name}</div>
+          <div style="color: var(--gold); font-weight: 800;">${r.pts} очк.</div>
         </div>
       `).join("");
     }
 
-    document.querySelectorAll(".inv-btn").forEach(btn => {
-      if (btn.dataset.inv === state.inv) btn.classList.add("active");
-      else btn.classList.remove("active");
-
+    document.querySelectorAll("#muscleGrid .chip-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.muscle === state.muscle);
       btn.onclick = () => {
-        document.querySelectorAll(".inv-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll("#muscleGrid .chip-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.muscle = btn.dataset.muscle;
+        doneSet.clear();
+        resetAllTimers();
+        saveState();
+        renderWorkout();
+      };
+    });
+
+    document.querySelectorAll("#invGrid .chip-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.inv === state.inv);
+      btn.onclick = () => {
+        document.querySelectorAll("#invGrid .chip-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         state.inv = btn.dataset.inv;
-        completedSet.clear();
+        doneSet.clear();
+        resetAllTimers();
         saveState();
         renderWorkout();
       };
     });
 
     document.getElementById("finishBtn").onclick = () => {
-      const todayKey = localDateKey(0);
-      const yesterdayKey = localDateKey(-1);
+      const today = dateKey(0);
+      const yesterday = dateKey(-1);
 
-      if (state.lastDate === todayKey) {
-        showToast("За сегодня уже засчитано!", true);
-        updateFinishButton();
+      if (state.lastDate === today) {
+        showToast("Сегодня тренировка уже засчитана!", true);
+        updateHeaderAndStats();
         return;
       }
 
-      if (state.lastDate === yesterdayKey) {
+      if (state.lastDate === yesterday) {
         state.streak = (state.streak || 0) + 1;
       } else {
         state.streak = 1;
       }
 
-      state.lastDate = todayKey;
+      if (state.weekId !== weekKey()) {
+        state.weekId = weekKey();
+        state.weekCount = 0;
+      }
+
+      state.lastDate = today;
       state.points = (state.points || 0) + 100;
       state.workouts = (state.workouts || 0) + 1;
-      completedSet.clear();
+      state.weekCount = (state.weekCount || 0) + 1;
+      doneSet.clear();
+      resetAllTimers();
       saveState();
       renderWorkout();
       showToast("+100 очков засчитано!");
@@ -986,10 +1318,9 @@
       };
     });
 
-    updateStatsUI();
-    updateFinishButton();
-    renderWorkout();
     renderCourse();
+    updateHeaderAndStats();
+    renderWorkout();
   </script>
 </body>
 </html>
