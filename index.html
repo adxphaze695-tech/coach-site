@@ -1,381 +1,422 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Coach Bot — Домашние тренировки и лидерборд</title>
-  <style>
-    :root {
-      --bg: #0f1115;
-      --panel: #171a21;
-      --panel-2: #1e232d;
-      --text: #f3f5f8;
-      --muted: #9aa3b2;
-      --accent: #38bdf8;
-      --accent-2: #22c55e;
-      --border: #2a303c;
-    }
+import asyncio
+import json
+import os
+from datetime import datetime, timedelta
+from aiogram import Bot, Dispatcher, F
+from aiogram.filters import Command
+from aiogram.types import (
+    KeyboardButton,
+    MenuButtonWebApp,
+    Message,
+    ReplyKeyboardMarkup,
+    WebAppInfo,
+)
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+BOT_TOKEN = "9002940081:AAHsrqXNBhemKFtKD083TAKVdk8Kj83Xy_M"
+WEB_APP_URL = "https://adxphaze695-tech.github.io/coach-site/"
+PROGRESS_FILE = "progress.json"
+REMINDER_HOUR = 19  # час ежедневного напоминания (0..23)
 
-    body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      padding: 24px 16px 56px;
-    }
+INVENTORY_LABELS = {
+    "none": "⚡ Без инвентаря",
+    "dumbbells": "🏋️ Гантели",
+    "barbell": "🔩 Штанга",
+    "pullup": "🤸 Турник",
+    "bands": "🪢 Эспандер",
+    "mat": "🧘 Коврик + пресс",
+}
 
-    .container {
-      max-width: 960px;
-      margin: 0 auto;
-    }
+WORKOUTS = {
+    "none": {
+        "title": "Без инвентаря (20 мин)",
+        "exercises": [
+            ("Бёрпи", "3 × 10"),
+            ("Приседания", "4 × 20"),
+            ("Отжимания", "4 × 15"),
+            ("Выпады назад", "3 × 12 на ногу"),
+            ("Планка", "3 × 45 сек"),
+        ],
+    },
+    "dumbbells": {
+        "title": "С гантелями (25 мин)",
+        "exercises": [
+            ("Жим гантелей", "4 × 12"),
+            ("Тяга в наклоне", "4 × 12"),
+            ("Выпады с гантелями", "3 × 12 на ногу"),
+            ("Махи в стороны", "3 × 15"),
+            ("Сгибания на бицепс", "3 × 12"),
+        ],
+    },
+    "barbell": {
+        "title": "Со штангой (30 мин)",
+        "exercises": [
+            ("Присед со штангой", "4 × 8"),
+            ("Жим штанги", "4 × 8"),
+            ("Тяга штанги", "4 × 10"),
+            ("Румынская тяга", "3 × 10"),
+            ("Жим стоя", "3 × 10"),
+        ],
+    },
+    "pullup": {
+        "title": "На турнике (25 мин)",
+        "exercises": [
+            ("Подтягивания", "4 × макс"),
+            ("Обратный хват", "3 × 8"),
+            ("Подъём ног в висе", "3 × 12"),
+            ("Австралийские подтягивания", "3 × 12"),
+            ("Активный вис", "3 × 40 сек"),
+        ],
+    },
+    "bands": {
+        "title": "Эспандер / резинки (20 мин)",
+        "exercises": [
+            ("Присед с резинкой", "4 × 15"),
+            ("Тяга резинки к поясу", "4 × 15"),
+            ("Жим резинки стоя", "3 × 15"),
+            ("Разводка на спину", "3 × 15"),
+            ("Тяга на бицепс с резинкой", "3 × 15"),
+        ],
+    },
+    "mat": {
+        "title": "Коврик + пресс (20 мин)",
+        "exercises": [
+            ("Скручивания", "4 × 20"),
+            ("Подъём ног лёжа", "3 × 15"),
+            ("Велосипед", "3 × 30 сек"),
+            ("Ягодичный мостик", "4 × 15"),
+            ("Боковая планка", "3 × 30 сек на сторону"),
+        ],
+    },
+}
 
-    header {
-      background: linear-gradient(135deg, #171a21 0%, #10202b 100%);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 28px 24px;
-      margin-bottom: 24px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-    }
+TECH_TIPS = {
+    "Приседания": "Стопы на ширине плеч, таз назад и вниз до параллели, колени не заваливай внутрь.",
+    "Отжимания": "Локти под углом ~45° к корпусу, тело в прямой линии от головы до пяток.",
+    "Планка": "Локти под плечами, пресс и ягодицы напряжены, поясницу не проваливай.",
+    "Подтягивания": "Начинай движение со сведения лопаток, тяни грудь к перекладине без рывков ногами.",
+    "Жим гантелей": "Опускай гантели плавно до растяжения груди, не ударяй их друг о друга вверху.",
+    "Румынская тяга": "Колени слегка присогнуты, отводи таз назад с ровной спиной до натяжения бицепса бедра.",
+}
 
-    header h1 {
-      font-size: 28px;
-      margin-bottom: 6px;
-    }
 
-    header p {
-      color: var(--muted);
-      font-size: 15px;
-    }
+def today_str() -> str:
+    return datetime.now().strftime("%Y-%m-%d")
 
-    .badge {
-      background: rgba(56, 189, 248, 0.14);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-    }
 
-    .grid {
-      display: grid;
-      grid-template-columns: 1.2fr 0.8fr;
-      gap: 20px;
-    }
+def yesterday_str() -> str:
+    return (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
 
-    @media (max-width: 780px) {
-      .grid {
-        grid-template-columns: 1fr;
-      }
-    }
 
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-    }
+def load_data() -> dict:
+    if not os.path.exists(PROGRESS_FILE):
+        return {"users": {}}
+    try:
+        with open(PROGRESS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            if isinstance(data, dict) and isinstance(data.get("users"), dict):
+                return data
+    except Exception:
+        pass
+    return {"users": {}}
 
-    .card h2 {
-      font-size: 19px;
-      margin-bottom: 14px;
-    }
 
-    .inv-buttons {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin-bottom: 18px;
-    }
+def save_data(data: dict) -> None:
+    with open(PROGRESS_FILE, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
 
-    @media (max-width: 500px) {
-      .inv-buttons {
-        grid-template-columns: 1fr;
-      }
-    }
 
-    .inv-btn {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: left;
-      transition: 0.15s ease;
-    }
-
-    .inv-btn:hover {
-      border-color: var(--accent);
-    }
-
-    .inv-btn.active {
-      background: rgba(56, 189, 248, 0.16);
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    .workout-box {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-    }
-
-    .workout-title {
-      font-size: 16px;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: var(--accent);
-    }
-
-    .exercise-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .exercise-list li {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 14px;
-    }
-
-    .lb-actions {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 14px;
-      flex-wrap: wrap;
-    }
-
-    .btn-secondary {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .btn-secondary:hover {
-      border-color: var(--accent);
-    }
-
-    .lb-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .lb-item {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .lb-left {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .lb-name {
-      font-weight: 700;
-      font-size: 15px;
-    }
-
-    .lb-meta {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .lb-points {
-      font-weight: 800;
-      color: var(--accent-2);
-      font-size: 15px;
-      white-space: nowrap;
-    }
-
-    .hint {
-      margin-top: 12px;
-      font-size: 12px;
-      color: var(--muted);
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Coach Bot — Домашние тренировки</h1>
-        <p>Подбор программы под доступный инвентарь и рейтинг участников</p>
-      </div>
-      <div class="badge">+100 очков за тренировку</div>
-    </header>
-
-    <div class="grid">
-      <section class="card">
-        <h2>Выбор инвентаря и программа</h2>
-        <div class="inv-buttons" id="invButtons"></div>
-        <div class="workout-box" id="workoutBox"></div>
-      </section>
-
-      <aside class="card">
-        <h2>Лидерборд</h2>
-        <div class="lb-actions">
-          <button class="btn-secondary" id="loadJsonBtn">Загрузить progress.json</button>
-          <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
-        </div>
-        <div class="lb-list" id="lbList"></div>
-        <p class="hint">
-          По умолчанию показан пример рейтинга. Нажми «Загрузить progress.json», чтобы открыть реальную статистику бота.
-        </p>
-      </aside>
-    </div>
-  </div>
-
-  <script>
-    const WORKOUTS = {
-      "Без инвентаря": {
-        title: "Без инвентаря (15 мин)",
-        items: [
-          "1. Бёрпи — 3x10",
-          "2. Приседания — 4x20",
-          "3. Отжимания — 4x15",
-          "4. Планка — 3x45 сек"
-        ]
-      },
-      "Гантели": {
-        title: "С гантелями (20 мин)",
-        items: [
-          "1. Жим гантелей — 4x12",
-          "2. Тяга в наклоне — 4x12",
-          "3. Выпады — 3x12",
-          "4. Махи в стороны — 3x15"
-        ]
-      },
-      "Штанга": {
-        title: "Со штангой (25 мин)",
-        items: [
-          "1. Присед со штангой — 4x8",
-          "2. Жим штанги — 4x8",
-          "3. Тяга штанги — 4x10",
-          "4. Румынская тяга — 3x10"
-        ]
-      },
-      "Турник": {
-        title: "На турнике (20 мин)",
-        items: [
-          "1. Подтягивания — 4xмакс",
-          "2. Обратный хват — 3x8",
-          "3. Подъём ног — 3x12",
-          "4. Вис — 3x40 сек"
-        ]
-      }
-    };
-
-    const DEMO_LEADERBOARD = [
-      { name: "Атлет_1", points: 400, done: 4, inv: "Турник" },
-      { name: "Игрок_2", points: 300, done: 3, inv: "Гантели" },
-      { name: "Игрок_3", points: 100, done: 1, inv: "Без инвентаря" }
-    ];
-
-    let currentInv = "Без инвентаря";
-
-    const invButtonsEl = document.getElementById("invButtons");
-    const workoutBoxEl = document.getElementById("workoutBox");
-    const lbListEl = document.getElementById("lbList");
-    const loadJsonBtn = document.getElementById("loadJsonBtn");
-    const jsonFileInput = document.getElementById("jsonFileInput");
-
-    function renderInventory() {
-      invButtonsEl.innerHTML = "";
-      Object.keys(WORKOUTS).forEach((inv) => {
-        const btn = document.createElement("button");
-        btn.className = "inv-btn" + (inv === currentInv ? " active" : "");
-        btn.textContent = inv;
-        btn.addEventListener("click", () => {
-          currentInv = inv;
-          renderInventory();
-          renderWorkout();
-        });
-        invButtonsEl.appendChild(btn);
-      });
-    }
-
-    function renderWorkout() {
-      const data = WORKOUTS[currentInv];
-      workoutBoxEl.innerHTML = `
-        <div class="workout-title">${data.title}</div>
-        <ul class="exercise-list">
-          ${data.items.map((item) => `<li>${item}</li>`).join("")}
-        </ul>
-      `;
-    }
-
-    function renderLeaderboard(entries) {
-      const sorted = [...entries].sort((a, b) => (b.points || 0) - (a.points || 0)).slice(0, 10);
-      if (!sorted.length) {
-        lbListEl.innerHTML = `<div class="lb-item"><span class="lb-meta">Пока никого нет</span></div>`;
-        return;
-      }
-      lbListEl.innerHTML = sorted
-        .map(
-          (u, i) => `
-          <div class="lb-item">
-            <div class="lb-left">
-              <span class="lb-name">${i + 1}. ${u.name || "Игрок"}</span>
-              <span class="lb-meta">${u.done || 0} тр. · ${u.inv || "Без инвентаря"}</span>
-            </div>
-            <span class="lb-points">${u.points || 0} очк.</span>
-          </div>
-        `
-        )
-        .join("");
-    }
-
-    loadJsonBtn.addEventListener("click", () => jsonFileInput.click());
-
-    jsonFileInput.addEventListener("change", (event) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || "{}"));
-          const users = Object.values(parsed);
-          renderLeaderboard(users);
-        } catch {
-          alert("Не удалось прочитать JSON-файл.");
+def ensure_user(data: dict, user_id: int, full_name: str = "Атлет") -> dict:
+    key = str(user_id)
+    users = data["users"]
+    if key not in users:
+        users[key] = {
+            "name": full_name or "Атлет",
+            "inventory": "none",
+            "points": 0,
+            "workouts": 0,
+            "streak": 0,
+            "last_workout_date": None,
+            "last_reminder_date": None,
         }
-      };
-      reader.readAsText(file, "utf-8");
-    });
+    else:
+        if full_name:
+            users[key]["name"] = full_name
+    return users[key]
 
-    renderInventory();
-    renderWorkout();
-    renderLeaderboard(DEMO_LEADERBOARD);
-  </script>
-</body>
-</html>
+
+def get_rank(points: int) -> str:
+    if points >= 2000:
+        return "Титан 💪"
+    if points >= 1000:
+        return "Профи 🔥"
+    if points >= 400:
+        return "Любитель ⚡"
+    return "Новичок 🥉"
+
+
+def claim_daily_workout(user: dict) -> tuple[bool, str]:
+    t_str = today_str()
+    y_str = yesterday_str()
+
+    if user.get("last_workout_date") == t_str:
+        return False, (
+            "⛔ Тренировка за сегодня уже засчитана!\n"
+            "Повторное начисление за один день заблокировано. Следующая тренировка доступна завтра."
+        )
+
+    if user.get("last_workout_date") == y_str:
+        user["streak"] = int(user.get("streak", 0)) + 1
+    else:
+        user["streak"] = 1
+
+    user["last_workout_date"] = t_str
+    user["points"] = int(user.get("points", 0)) + 100
+    user["workouts"] = int(user.get("workouts", 0)) + 1
+
+    return True, (
+        f"✅ Тренировка засчитана! +100 очков\n"
+        f"🔥 Серия дней: {user['streak']} дн.\n"
+        f"⭐ Всего очков: {user['points']} ({get_rank(user['points'])})"
+    )
+
+
+def main_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(text="🏋️ Тренировка"),
+                KeyboardButton(text="✅ Закончить тренировку"),
+            ],
+            [
+                KeyboardButton(text="🎒 Инвентарь"),
+                KeyboardButton(text="📖 Техника"),
+            ],
+            [
+                KeyboardButton(text="👤 Профиль"),
+                KeyboardButton(text="🏆 Топ"),
+            ],
+            [
+                KeyboardButton(text="🚀 Открыть приложение", web_app=WebAppInfo(url=WEB_APP_URL)),
+            ],
+        ],
+        resize_keyboard=True,
+    )
+
+
+def inventory_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="⚡ Без инвентаря"), KeyboardButton(text="🏋️ Гантели")],
+            [KeyboardButton(text="🔩 Штанга"), KeyboardButton(text="🤸 Турник")],
+            [KeyboardButton(text="🪢 Эспандер"), KeyboardButton(text="🧘 Коврик + пресс")],
+            [KeyboardButton(text="⬅️ Назад в меню")],
+        ],
+        resize_keyboard=True,
+    )
+
+
+def format_workout_text(user: dict) -> str:
+    inv_key = user.get("inventory", "none")
+    plan = WORKOUTS.get(inv_key, WORKOUTS["none"])
+    lines = [
+        f"<b>{plan['title']}</b>",
+        f"Инвентарь: <b>{INVENTORY_LABELS.get(inv_key, '⚡ Без инвентаря')}</b>\n",
+    ]
+    for idx, (name, reps) in enumerate(plan["exercises"], start=1):
+        lines.append(f"{idx}. <b>{name}</b> — {reps}")
+    lines.append("\nНажми «✅ Закончить тренировку», когда выполнишь план (1 раз в день).")
+    return "\n".join(lines)
+
+
+bot = Bot(token=BOT_TOKEN)
+dp = Dispatcher()
+
+
+async def set_menu(bot: Bot, chat_id: int) -> None:
+    try:
+        await bot.set_chat_menu_button(
+            chat_id=chat_id,
+            menu_button=MenuButtonWebApp(text="Открыть", web_app=WebAppInfo(url=WEB_APP_URL)),
+        )
+    except Exception:
+        pass
+
+
+@dp.message(Command("start"))
+async def cmd_start(message: Message) -> None:
+    data = load_data()
+    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
+    save_data(data)
+    await set_menu(bot, message.chat.id)
+
+    done_today = user.get("last_workout_date") == today_str()
+    status_line = "Сегодня тренировка уже засчитана ✅" if done_today else "Сегодня тренировка ещё не выполнена ⏳"
+
+    await message.answer(
+        f"Привет, <b>{user['name']}</b>! Это твой тренер домашних тренировок.\n"
+        f"{status_line}\n"
+        f"🔥 Серия: <b>{user['streak']} дн.</b> | ⭐ Очки: <b>{user['points']}</b>\n\n"
+        f"Нажми кнопку <b>«Открыть»</b> или воспользуйся меню ниже.",
+        reply_markup=main_keyboard(),
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("workout"))
+@dp.message(F.text == "🏋️ Тренировка")
+async def cmd_workout(message: Message) -> None:
+    data = load_data()
+    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
+    save_data(data)
+    await message.answer(format_workout_text(user), reply_markup=main_keyboard(), parse_mode="HTML")
+
+
+@dp.message(Command("done"))
+@dp.message(F.text == "✅ Закончить тренировку")
+async def cmd_done(message: Message) -> None:
+    data = load_data()
+    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
+    _, msg = claim_daily_workout(user)
+    save_data(data)
+    await message.answer(msg, reply_markup=main_keyboard())
+
+
+@dp.message(Command("inventory"))
+@dp.message(F.text == "🎒 Инвентарь")
+async def cmd_inventory(message: Message) -> None:
+    await message.answer("Выбери свой инвентарь:", reply_markup=inventory_keyboard())
+
+
+@dp.message(F.text.in_(list(INVENTORY_LABELS.values())))
+async def on_select_inventory(message: Message) -> None:
+    inv_key = next((k for k, v in INVENTORY_LABELS.items() if v == message.text), "none")
+    data = load_data()
+    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
+    user["inventory"] = inv_key
+    save_data(data)
+    await message.answer(
+        f"Инвентарь обновлён: <b>{INVENTORY_LABELS[inv_key]}</b>\n\n{format_workout_text(user)}",
+        reply_markup=main_keyboard(),
+        parse_mode="HTML",
+    )
+
+
+@dp.message(F.text == "⬅️ Назад в меню")
+async def on_back_menu(message: Message) -> None:
+    await message.answer("Главное меню:", reply_markup=main_keyboard())
+
+
+@dp.message(Command("tech"))
+@dp.message(F.text == "📖 Техника")
+async def cmd_tech(message: Message) -> None:
+    lines = ["<b>Базовые подсказки по технике:</b>\n"]
+    for ex_name, tip in TECH_TIPS.items():
+        lines.append(f"• <b>{ex_name}:</b> {tip}")
+    lines.append("\nПолный курс с разбором всех упражнений доступен в мини-приложении.")
+    await message.answer("\n".join(lines), reply_markup=main_keyboard(), parse_mode="HTML")
+
+
+@dp.message(Command("profile"))
+@dp.message(F.text == "👤 Профиль")
+async def cmd_profile(message: Message) -> None:
+    data = load_data()
+    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
+    save_data(data)
+
+    last_dt = user.get("last_workout_date") or "ещё не было"
+    done_today = "Да ✅" if user.get("last_workout_date") == today_str() else "Нет ⏳"
+
+    await message.answer(
+        f"<b>Профиль: {user['name']}</b>\n"
+        f"Ранг: <b>{get_rank(user['points'])}</b>\n"
+        f"Очки: <b>{user['points']}</b>\n"
+        f"Тренировок всего: <b>{user['workouts']}</b>\n"
+        f"Серия дней: <b>{user['streak']} дн.</b>\n"
+        f"Засчитано сегодня: <b>{done_today}</b>\n"
+        f"Последняя тренировка: <b>{last_dt}</b>",
+        reply_markup=main_keyboard(),
+        parse_mode="HTML",
+    )
+
+
+@dp.message(Command("top"))
+@dp.message(F.text == "🏆 Топ")
+async def cmd_top(message: Message) -> None:
+    data = load_data()
+    ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
+    save_data(data)
+
+    users_list = sorted(
+        data["users"].values(),
+        key=lambda u: int(u.get("points", 0)),
+        reverse=True,
+    )[:10]
+
+    medals = ["🥇", "🥈", "🥉"]
+    lines = ["<b>Топ атлетов:</b>\n"]
+    for idx, u in enumerate(users_list):
+        prefix = medals[idx] if idx < 3 else f"#{idx + 1}"
+        lines.append(f"{prefix} <b>{u.get('name', 'Атлет')}</b> — {u.get('points', 0)} очк. (🔥 {u.get('streak', 0)} дн.)")
+
+    await message.answer("\n".join(lines), reply_markup=main_keyboard(), parse_mode="HTML")
+
+
+@dp.message(F.web_app_data)
+async def on_web_app_data(message: Message) -> None:
+    raw = message.web_app_data.data if message.web_app_data else ""
+    try:
+        payload = json.loads(raw)
+    except Exception:
+        payload = {}
+
+    data = load_data()
+    user = ensure_user(data, message.from_user.id, message.from_user.first_name or "Атлет")
+
+    if payload.get("action") == "finish_workout":
+        _, msg = claim_daily_workout(user)
+        save_data(data)
+        await message.answer(msg, reply_markup=main_keyboard())
+
+
+async def reminder_loop(bot: Bot) -> None:
+    while True:
+        try:
+            now = datetime.now()
+            t_str = today_str()
+            if now.hour >= REMINDER_HOUR:
+                data = load_data()
+                changed = False
+                for uid_str, user in data["users"].items():
+                    if user.get("last_workout_date") == t_str:
+                        continue
+                    if user.get("last_reminder_date") == t_str:
+                        continue
+                    try:
+                        await bot.send_message(
+                            chat_id=int(uid_str),
+                            text=(
+                                "⏰ Напоминание о тренировке!\n"
+                                "Ты ещё не засчитал тренировку за сегодня (+100 очков и сохранение серии дней 🔥).\n"
+                                "Открой приложение или нажми «✅ Закончить тренировку»."
+                            ),
+                            reply_markup=main_keyboard(),
+                        )
+                        user["last_reminder_date"] = t_str
+                        changed = True
+                    except Exception:
+                        pass
+                if changed:
+                    save_data(data)
+        except Exception:
+            pass
+        await asyncio.sleep(60)
+
+
+async def main() -> None:
+    await set_menu(bot, chat_id=0) if False else None
+    asyncio.create_task(reminder_loop(bot))
+    await dp.start_polling(bot)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
