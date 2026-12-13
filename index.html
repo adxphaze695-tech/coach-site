@@ -8,7 +8,7 @@
   <style>
     :root {
       --bg: #090b10;
-      --card: rgba(20, 24, 34, 0.9);
+      --card: rgba(20, 24, 34, 0.92);
       --card-2: rgba(255, 255, 255, 0.04);
       --border: rgba(255, 255, 255, 0.08);
       --gold: #f5b731;
@@ -35,7 +35,6 @@
       padding: 16px 16px 98px;
     }
 
-    /* Приветственный экран поддержки */
     .splash {
       position: fixed;
       inset: 0;
@@ -57,7 +56,7 @@
     .splash-box {
       width: 100%;
       max-width: 430px;
-      background: rgba(18, 22, 32, 0.92);
+      background: rgba(18, 22, 32, 0.94);
       border: 1px solid rgba(245, 183, 49, 0.35);
       border-radius: 24px;
       padding: 24px 20px;
@@ -114,7 +113,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       gap: 10px;
     }
 
@@ -172,7 +171,7 @@
       border: 1px solid rgba(245, 183, 49, 0.32);
       border-radius: 18px;
       padding: 13px 15px;
-      margin-bottom: 16px;
+      margin-bottom: 15px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -217,7 +216,7 @@
       text-transform: uppercase;
       letter-spacing: 0.07em;
       color: var(--muted);
-      margin-bottom: 9px;
+      margin-bottom: 8px;
       font-weight: 800;
     }
 
@@ -225,14 +224,14 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 15px;
     }
 
     .chips-grid-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 15px;
     }
 
     .chip-btn {
@@ -268,12 +267,19 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
     }
 
     .workout-top h2 {
       font-size: 16px;
       font-weight: 800;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .meta-tag {
@@ -287,13 +293,25 @@
       white-space: nowrap;
     }
 
+    .day-cycle-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      padding: 4px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     .progress-bar {
       width: 100%;
       height: 6px;
       background: rgba(255, 255, 255, 0.08);
       border-radius: 99px;
       overflow: hidden;
-      margin-bottom: 14px;
+      margin-bottom: 13px;
     }
 
     .progress-fill {
@@ -381,7 +399,6 @@
       white-space: nowrap;
     }
 
-    /* Таймер внутри каждого упражнения */
     .timer-row {
       display: flex;
       align-items: center;
@@ -619,10 +636,9 @@
   </style>
 </head>
 <body>
-  <!-- Сильный экран поддержки при открытии -->
   <div id="splashScreen" class="splash">
     <div class="splash-box">
-      <div class="splash-tag">Режим 3/4 • Фокус и характер</div>
+      <div class="splash-tag">Режим 3/4 • Новые упражнения каждый день</div>
       <div class="splash-title">Твоя форма куётся <span>сегодня</span>, а не «с понедельника»</div>
       <div class="splash-quote">
         <strong>Слово перед стартом:</strong>
@@ -648,11 +664,10 @@
     </div>
   </div>
 
-  <!-- Ритм 3 тренировки / 4 отдыха в неделю -->
   <div class="rhythm-card">
     <div>
       <div class="rhythm-title">План недели: 3 тренировки / 4 отдыха</div>
-      <div class="rhythm-sub" id="rhythmHint">Выбери часть тела, включи таймер на упражнении и закрой тренировку дня.</div>
+      <div class="rhythm-sub" id="rhythmHint">Упражнения обновляются каждый день. Выбирай мышцы, инвентарь и запускай таймер.</div>
     </div>
     <div class="rhythm-counter">
       <strong id="weekDoneVal">0/3</strong>
@@ -660,7 +675,6 @@
     </div>
   </div>
 
-  <!-- Вкладка 1: Тренировка -->
   <div id="tab-workout" class="tab-content active">
     <div class="section-title">1. Выбери часть тела</div>
     <div class="chips-grid" id="muscleGrid">
@@ -683,7 +697,10 @@
     <div class="card">
       <div class="workout-top">
         <h2 id="planHeading">Грудь и трицепс</h2>
-        <span class="meta-tag" id="planMeta">6 упражнений</span>
+        <div class="top-actions">
+          <button class="day-cycle-btn" id="cycleDayBtn" type="button">🔄 <span id="dayLabel">День 1</span></button>
+          <span class="meta-tag" id="planMeta">5 упр.</span>
+        </div>
       </div>
       <div class="progress-bar">
         <div class="progress-fill" id="progressFill"></div>
@@ -694,13 +711,11 @@
     <button class="primary-btn" id="finishBtn">Засчитать тренировку (+100 очков)</button>
   </div>
 
-  <!-- Вкладка 2: Курс техники -->
   <div id="tab-course" class="tab-content">
     <div class="section-title">Мини-курс по технике</div>
     <div id="courseList"></div>
   </div>
 
-  <!-- Вкладка 3: Профиль -->
   <div id="tab-profile" class="tab-content">
     <div class="section-title">Статистика и график 3/4</div>
     <div class="stats-grid">
@@ -718,20 +733,18 @@
       </div>
     </div>
     <div class="card">
-      <h2 style="font-size: 15px; margin-bottom: 8px; color: var(--gold);">Почему 3 тренировки и 4 дня отдыха?</h2>
+      <h2 style="font-size: 15px; margin-bottom: 8px; color: var(--gold);">3 тренировки + 4 дня отдыха</h2>
       <p style="font-size: 13px; color: var(--muted); line-height: 1.55;">
-        Мышцы растут и крепнут во время восстановления. 3 качественные тренировки в неделю по частям тела + 4 дня отдыха и лёгкой активности защищают от перетрена и держат стабильный прогресс.
+        Работай в режиме 3 тренировочных дней и 4 дней отдыха в неделю, а каждый день ротация подбирает свежие упражнения под выбранные мышцы и инвентарь.
       </p>
     </div>
   </div>
 
-  <!-- Вкладка 4: Топ -->
   <div id="tab-leaderboard" class="tab-content">
     <div class="section-title">Таблица лидеров</div>
     <div id="lbList"></div>
   </div>
 
-  <!-- Модалка техники -->
   <div id="techModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="lesson-title" id="modalTitle">Техника</div>
@@ -784,13 +797,17 @@
         steps: "1. Соедини большие и указательные пальцы в ромб под грудью.\n2. Опускайся подконтрольно, держа локти близко к телу.\n3. Выжми вверх до полного выпрямления рук.",
         err: "Не перенапрягай шею и не опускай таз на пол."
       },
+      "Отжимания с паузой внизу": {
+        steps: "1. Опустись в нижнюю точку и замри на 2 секунды без расслабления.\n2. Удерживай напряжение в груди и трицепсе.\n3. Плавно выжми вверх.",
+        err: "Не «падай» в нижнюю точку без контроля."
+      },
       "Плиометрические отжимания": {
         steps: "1. Из нижней точки отжимания резко вытолкни корпус вверх.\n2. Мягко приземлись на согнутые руки, гася удар.\n3. Сразу переходи к следующему повторению.",
         err: "Приземляйся на жёсткий пресс, не проваливая спину."
       },
-      "Отжимания с паузой внизу": {
-        steps: "1. Опустись в нижнюю точку и замри на 2 секунды без расслабления.\n2. Удерживай напряжение в груди и трицепсе.\n3. Плавно выжми вверх.",
-        err: "Не «падай» в нижнюю точку без контроля."
+      "Отжимания ноги вверх": {
+        steps: "1. Поставь стопы на возвышение (диван, стул или коврик).\n2. Опускайся плавно, сохраняя прямую линию тела.\n3. Выжми корпус вверх на выдохе.",
+        err: "Не проваливай поясницу в нижней точке."
       },
       "Жим гантелей лёжа": {
         steps: "1. Гантели на уровне груди, лопатки сведены.\n2. Выжми вверх и слегка внутрь, не ударяя гантели друг о друга.\n3. Медленно опусти до растяжения.",
@@ -810,7 +827,7 @@
       },
       "Узкий жим штанги": {
         steps: "1. Хват на ширине плеч или чуть уже.\n2. Опускай гриф к низу груди, ведя локти ближе к корпусу.\n3. Мощно выжми вверх.",
-        err: "Слишком узкий хват может перегрузить запястья — держи кисти ровно."
+        err: "Держи кисти ровно, не заламывая запястья."
       },
       "Подтягивания широким хватом": {
         steps: "1. Хват шире плеч, начни движение со сведения лопаток.\n2. Тяни грудь к перекладине.\n3. Плавно опустись вниз.",
@@ -820,6 +837,10 @@
         steps: "1. Ладони к себе, хват на ширине плеч.\n2. Подтянись вверх, включая широчайшие и бицепс.\n3. Медленно вернись в вис.",
         err: "Не работай только за счёт рывка в нижней точке."
       },
+      "Австралийские подтягивания": {
+        steps: "1. Низкий хват, тело прямое от пяток до головы.\n2. Тяни грудь к опоре, сводя лопатки.\n3. Плавно вернись в старт.",
+        err: "Не сгибай таз и не опускай его к полу."
+      },
       "Тяга гантели в наклоне": {
         steps: "1. Спина прямая, наклон корпуса около 45°.\n2. Тяни гантель к поясу, сводя лопатку.\n3. Плавно опусти руку.",
         err: "Не скругляй поясницу и не разворачивай корпус рывком."
@@ -827,6 +848,10 @@
       "Тяга штанги в наклоне": {
         steps: "1. Колени слегка согнуты, спина ровная.\n2. Тяни гриф к нижней части живота.\n3. Опусти под контролем.",
         err: "Не тяни за счёт округления спины."
+      },
+      "Румынская тяга со штангой": {
+        steps: "1. Колени слегка согнуты и зафиксированы.\n2. Отводи таз назад, ведя гриф вдоль бёдер.\n3. Вернись в стойку за счёт ягодиц и бицепса бедра.",
+        err: "Не скругляй спину и не сгибай колени слишком глубоко."
       },
       "Сгибания на бицепс": {
         steps: "1. Локти прижаты к корпусу.\n2. Подними вес за счёт бицепса без раскачки.\n3. Плавно опусти вниз.",
@@ -840,6 +865,10 @@
         steps: "1. Задняя нога на опоре, корпус слегка наклонён вперёд.\n2. Опустись вниз до угла ~90° в переднем колене.\n3. Поднимись через пятку передней ноги.",
         err: "Не теряй равновесие и не уводи колено далеко за носок."
       },
+      "Выпады назад": {
+        steps: "1. Сделай широкий шаг назад.\n2. Опусти заднее колено к полу, сохраняя спину ровной.\n3. Вернись через переднюю ногу.",
+        err: "Не бей коленом об пол и не наклоняй корпус горбом."
+      },
       "Ягодичный мостик": {
         steps: "1. Стопы на ширине таза, подбородок слегка к груди.\n2. Вытолкни таз вверх, сожми ягодицы вверху.\n3. Плавно опусти таз.",
         err: "Не переразгибай поясницу в верхней точке."
@@ -847,10 +876,6 @@
       "Присед со штангой": {
         steps: "1. Гриф на трапециях, корпус жёсткий.\n2. Уйди вниз с прямой спиной.\n3. Встань вверх на выдохе.",
         err: "Не скругляй поясницу внизу."
-      },
-      "Румынская тяга со штангой": {
-        steps: "1. Колени слегка согнуты и зафиксированы.\n2. Отводи таз назад, ведя гриф вдоль бёдер.\n3. Вернись в стойку за счёт ягодиц и бицепса бедра.",
-        err: "Не скругляй спину и не сгибай колени слишком глубоко."
       },
       "Жим стоя / армейский жим": {
         steps: "1. Пресс и ягодицы напряжены, вес на уровне ключиц.\n2. Выжми вверх над головой, слегка подав голову назад.\n3. Плавно опусти вниз.",
@@ -871,6 +896,14 @@
       "Велосипед на пресс": {
         steps: "1. Лопатки приподняты, руки у висков.\n2. Тяни локоть к противоположному колену.\n3. Двигайся плавно без рывков шеей.",
         err: "Не тяни голову руками."
+      },
+      "Скручивания": {
+        steps: "1. Колени согнуты, стопы на полу.\n2. Подними лопатки за счёт пресса.\n3. Плавно опустись.",
+        err: "Не тяни себя за шею руками."
+      },
+      "Боковая планка": {
+        steps: "1. Опора на предплечье и бок стопы.\n2. Подними таз в ровную линию.\n3. Держи положение, затем смени сторону.",
+        err: "Не опускай таз вниз."
       }
     };
 
@@ -882,7 +915,7 @@
     };
 
     const INV_NAMES = {
-      none: "Без инвентаря",
+      none: "Без инв.",
       dumbbells: "Гантели",
       barbell: "Штанга",
       pullup: "Турник",
@@ -898,6 +931,7 @@
           { name: "Алмазные отжимания", sets: "3 × 10", sec: 45 },
           { name: "Отжимания с паузой внизу", sets: "3 × 10", sec: 40 },
           { name: "Плиометрические отжимания", sets: "3 × 8", sec: 60 },
+          { name: "Отжимания ноги вверх", sets: "3 × 12", sec: 45 },
           { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ],
         dumbbells: [
@@ -905,13 +939,15 @@
           { name: "Разводка гантелей", sets: "3 × 15", sec: 45 },
           { name: "Французский жим с гантелью", sets: "3 × 12", sec: 45 },
           { name: "Классические отжимания", sets: "3 × макс", sec: 45 },
-          { name: "Отжимания с акцентом на трицепс", sets: "3 × 12", sec: 45 }
+          { name: "Отжимания с акцентом на трицепс", sets: "3 × 12", sec: 45 },
+          { name: "Махи в стороны", sets: "3 × 15", sec: 40 }
         ],
         barbell: [
           { name: "Жим штанги лёжа", sets: "4 × 8", sec: 75 },
           { name: "Узкий жим штанги", sets: "4 × 10", sec: 60 },
           { name: "Жим стоя / армейский жим", sets: "3 × 10", sec: 60 },
           { name: "Классические отжимания", sets: "3 × 15", sec: 45 },
+          { name: "Отжимания с акцентом на трицепс", sets: "3 × 12", sec: 45 },
           { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ]
       },
@@ -919,15 +955,17 @@
         none: [
           { name: "Подтягивания широким хватом", sets: "4 × макс", sec: 60 },
           { name: "Подтягивания обратным хватом", sets: "3 × макс", sec: 60 },
+          { name: "Австралийские подтягивания", sets: "3 × 12", sec: 45 },
           { name: "Сгибания на бицепс", sets: "3 × 15", sec: 45 },
-          { name: "Планка", sets: "3 × 45 сек", sec: 45 },
-          { name: "Ягодичный мостик", sets: "3 × 15", sec: 40 }
+          { name: "Ягодичный мостик", sets: "3 × 15", sec: 40 },
+          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ],
         dumbbells: [
           { name: "Тяга гантели в наклоне", sets: "4 × 12", sec: 60 },
           { name: "Сгибания на бицепс", sets: "4 × 12", sec: 45 },
           { name: "Махи в стороны", sets: "3 × 15", sec: 40 },
           { name: "Подтягивания широким хватом", sets: "3 × макс", sec: 60 },
+          { name: "Австралийские подтягивания", sets: "3 × 12", sec: 45 },
           { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ],
         barbell: [
@@ -935,6 +973,7 @@
           { name: "Румынская тяга со штангой", sets: "3 × 10", sec: 75 },
           { name: "Сгибания на бицепс", sets: "3 × 12", sec: 45 },
           { name: "Подтягивания обратным хватом", sets: "3 × макс", sec: 60 },
+          { name: "Жим стоя / армейский жим", sets: "3 × 10", sec: 60 },
           { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ]
       },
@@ -942,13 +981,15 @@
         none: [
           { name: "Глубокие приседания", sets: "4 × 20", sec: 45 },
           { name: "Болгарские выпады", sets: "3 × 12 на ногу", sec: 60 },
+          { name: "Выпады назад", sets: "3 × 12 на ногу", sec: 45 },
           { name: "Ягодичный мостик", sets: "4 × 15", sec: 45 },
           { name: "Подъём ног лёжа", sets: "3 × 15", sec: 40 },
-          { name: "Планка", sets: "3 × 45 сек", sec: 45 }
+          { name: "Боковая планка", sets: "3 × 30 сек", sec: 30 }
         ],
         dumbbells: [
           { name: "Глубокие приседания", sets: "4 × 15", sec: 60 },
           { name: "Болгарские выпады", sets: "3 × 12 на ногу", sec: 60 },
+          { name: "Выпады назад", sets: "3 × 12 на ногу", sec: 45 },
           { name: "Румынская тяга со штангой", sets: "3 × 12", sec: 60 },
           { name: "Ягодичный мостик", sets: "4 × 15", sec: 45 },
           { name: "Велосипед на пресс", sets: "3 × 30 сек", sec: 30 }
@@ -957,6 +998,7 @@
           { name: "Присед со штангой", sets: "4 × 8", sec: 90 },
           { name: "Румынская тяга со штангой", sets: "4 × 10", sec: 75 },
           { name: "Болгарские выпады", sets: "3 × 10 на ногу", sec: 60 },
+          { name: "Выпады назад", sets: "3 × 12 на ногу", sec: 45 },
           { name: "Ягодичный мостик", sets: "3 × 15", sec: 45 },
           { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ]
@@ -965,14 +1007,16 @@
         none: [
           { name: "Жим стоя / армейский жим", sets: "4 × 12", sec: 45 },
           { name: "Махи в стороны", sets: "4 × 15", sec: 40 },
-          { name: "Планка", sets: "3 × 45 сек", sec: 45 },
+          { name: "Скручивания", sets: "4 × 20", sec: 40 },
           { name: "Подъём ног лёжа", sets: "4 × 15", sec: 40 },
-          { name: "Велосипед на пресс", sets: "3 × 35 сек", sec: 35 }
+          { name: "Велосипед на пресс", sets: "3 × 35 сек", sec: 35 },
+          { name: "Боковая планка", sets: "3 × 30 сек", sec: 30 }
         ],
         dumbbells: [
           { name: "Жим стоя / армейский жим", sets: "4 × 12", sec: 60 },
           { name: "Махи в стороны", sets: "4 × 15", sec: 40 },
           { name: "Тяга гантели в наклоне", sets: "3 × 12", sec: 60 },
+          { name: "Скручивания", sets: "3 × 20", sec: 40 },
           { name: "Подъём ног лёжа", sets: "3 × 15", sec: 40 },
           { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ],
@@ -980,20 +1024,33 @@
           { name: "Жим стоя / армейский жим", sets: "4 × 8", sec: 75 },
           { name: "Тяга штанги в наклоне", sets: "3 × 10", sec: 60 },
           { name: "Махи в стороны", sets: "3 × 15", sec: 40 },
+          { name: "Скручивания", sets: "3 × 20", sec: 40 },
           { name: "Подъём ног лёжа", sets: "3 × 15", sec: 40 },
           { name: "Планка", sets: "3 × 45 сек", sec: 45 }
         ]
       }
     };
 
-    function getExercisesFor(muscle, inv) {
+    function dayIndexFromCalendar() {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), 0, 0);
+      return Math.floor((now - start) / 86400000);
+    }
+
+    function getExercisesFor(muscle, inv, dayShift = 0) {
       const mPool = POOLS[muscle] || POOLS.chest_tri;
-      if (mPool[inv]) return mPool[inv];
-      const base = mPool.none || [];
-      return base.map((ex, i) => ({
+      const raw = mPool[inv] || mPool.none || [];
+      const adjusted = raw.map((ex, i) => ({
         ...ex,
-        name: i === 0 ? `${ex.name} (${INV_NAMES[inv] || "инв."})` : ex.name
+        name: (!mPool[inv] && i === 0) ? `${ex.name} (${INV_NAMES[inv] || "инв."})` : ex.name
       }));
+      if (adjusted.length <= 5) return adjusted;
+      const offset = ((dayIndexFromCalendar() + dayShift) % adjusted.length + adjusted.length) % adjusted.length;
+      const rotated = [];
+      for (let k = 0; k < 5; k++) {
+        rotated.push(adjusted[(offset + k) % adjusted.length]);
+      }
+      return rotated;
     }
 
     function dateKey(offsetDays = 0) {
@@ -1018,9 +1075,10 @@
     document.getElementById("userName").textContent = displayName;
     document.getElementById("avatarLetter").textContent = displayName[0].toUpperCase();
 
-    let state = JSON.parse(localStorage.getItem("coach_v3_state") || "null") || {
+    let state = JSON.parse(localStorage.getItem("coach_v4_state") || "null") || {
       muscle: "chest_tri",
       inv: "none",
+      dayShift: 0,
       points: 0,
       workouts: 0,
       streak: 0,
@@ -1076,9 +1134,9 @@
 
       const hint = document.getElementById("rhythmHint");
       if (state.weekCount >= 3) {
-        hint.textContent = "Цель 3/3 тренировок на неделю выполнена! Остальные дни — восстановление и отдых.";
+        hint.textContent = "Норма 3/3 тренировок на неделю выполнена! Остальные дни — отдых и восстановление.";
       } else {
-        hint.textContent = `Осталось ${3 - state.weekCount} тренировок до недельной нормы (3 из 7 дней, 4 дня отдых).`;
+        hint.textContent = `Осталось ${3 - state.weekCount} тренировок до нормы 3/7 дней (4 дня отдых).`;
       }
 
       const btn = document.getElementById("finishBtn");
@@ -1094,7 +1152,7 @@
     }
 
     function saveState() {
-      localStorage.setItem("coach_v3_state", JSON.stringify(state));
+      localStorage.setItem("coach_v4_state", JSON.stringify(state));
       updateHeaderAndStats();
     }
 
@@ -1124,9 +1182,12 @@
 
     function renderWorkout() {
       const listEl = document.getElementById("exerciseList");
-      const exercises = getExercisesFor(state.muscle, state.inv);
+      const exercises = getExercisesFor(state.muscle, state.inv, state.dayShift || 0);
+      const activeDayNum = ((dayIndexFromCalendar() + (state.dayShift || 0)) % 7) + 1;
+
       document.getElementById("planHeading").textContent = MUSCLE_NAMES[state.muscle] || "Тренировка";
       document.getElementById("planMeta").textContent = `${exercises.length} упр. • ${INV_NAMES[state.inv]}`;
+      document.getElementById("dayLabel").textContent = `День ${activeDayNum}`;
 
       listEl.innerHTML = "";
       exercises.forEach((ex, idx) => {
@@ -1196,6 +1257,15 @@
       document.getElementById("progressFill").style.width = pct + "%";
     }
 
+    document.getElementById("cycleDayBtn").onclick = () => {
+      state.dayShift = ((state.dayShift || 0) + 1) % 7;
+      doneSet.clear();
+      resetAllTimers();
+      saveState();
+      renderWorkout();
+      showToast("Переключен набор следующего дня!");
+    };
+
     if (intervalId) clearInterval(intervalId);
     intervalId = setInterval(() => {
       let ticked = false;
@@ -1212,7 +1282,7 @@
         }
       });
       if (ticked) {
-        const exercises = getExercisesFor(state.muscle, state.inv);
+        const exercises = getExercisesFor(state.muscle, state.inv, state.dayShift || 0);
         exercises.forEach((_, idx) => {
           const clk = document.getElementById(`clk-${idx}`);
           if (clk) {
